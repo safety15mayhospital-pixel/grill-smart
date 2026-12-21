@@ -136,3 +136,17 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   expect(pageErrors, "JavaScript page errors").toEqual([]);
   expect(consoleErrors, "Console errors").toEqual([]);
 });
+
+test("first-run setup seeds editable starter ingredients and recipes once", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('[data-view="inventory"]').click();
+  await expect(page.locator("#inventoryTableBody tr")).toHaveCount(18);
+  await expect(page.locator("#recipesTableBody tr")).toHaveCount(12);
+  await expect(page.locator("#inventoryTableBody")).toContainText("لحم مفروم بلدي");
+  await expect(page.locator("#recipesTableBody")).toContainText("وجبة كفتة مشوية");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_v1")));
+  expect(saved.starterCatalogSeeded).toBe(true);
+  expect(saved.inventory.every(item => item.stock === 0 && item.unitCost === 0)).toBe(true);
+});
