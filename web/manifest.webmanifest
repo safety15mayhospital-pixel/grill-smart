@@ -1,0 +1,12 @@
+{
+  "name": "مشويات سمارت - إدارة المطعم",
+  "short_name": "مشويات سمارت",
+  "description": "نظام ويب للكاشير والطلبات والمطبخ في المطعم",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f8f6",
+  "theme_color": "#173a35"
+}
