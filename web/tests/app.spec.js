@@ -104,7 +104,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   const expectedText = await page.locator("#shiftSummary .report-card").nth(3).locator("strong").textContent();
   const expected = Number(expectedText.replace(/[٠-٩]/g, ch => "٠١٢٣٤٥٦٧٨٩".indexOf(ch)).replace(/[^0-9.]/g, ""));
   await page.locator("#shiftActualCash").fill(String(expected));
-  await page.locator("#shiftCloseForm button[type=submit]").click();
+  await page.locator("#closeShiftForm button[type=submit]").click();
   await expect(page.locator("#shiftsTableBody")).toContainText("مغلقة");
 
   // A complete backup includes every new data collection and remains restorable.
