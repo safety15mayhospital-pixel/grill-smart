@@ -92,6 +92,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await expect(page.locator("#accountingStatement")).toContainText("صافي المبيعات");
   await expect(page.locator("#accountingStatement")).toContainText("تكلفة البضاعة المباعة");
   await expect(page.locator("#accountingStatement")).toContainText("صافي الربح");
+  await page.locator('[data-view="orders"]').click();
   const [csvDownload] = await Promise.all([
     page.waitForEvent("download"),
     page.locator("#exportAccountingCsvBtn").click()
