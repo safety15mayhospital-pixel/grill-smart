@@ -362,7 +362,7 @@
   }
   function returnPurchaseLine(purchaseId,lineIndex){
     var p=state.purchases.find(function(x){return x.id===purchaseId;}),line=p&&p.lines[lineIndex],x=line&&inv(line.inventoryId);if(!p||!line||!x)return;
-    var available=Number(line.qty)-Number(line.returnedQty||0),qty=Number(prompt("كمية المرتجع من "+x.name+"؟ المتاح للإرجاع "+available+" "+x.unit,available));
+    var available=Number(line.qty)-Number(line.returnedQty||0),batchAvailable=state.stockBatches.filter(function(b){return b.purchaseId===p.id&&b.inventoryId===x.id;}).reduce(function(sum,b){return sum+Number(b.remainingQty||0);},0);if(state.stockBatches.some(function(b){return b.purchaseId===p.id&&b.inventoryId===x.id;}))available=Math.min(available,batchAvailable);var qty=Number(prompt("كمية المرتجع من "+x.name+"؟ المتاح للإرجاع "+available+" "+x.unit,available));
     if(!Number.isFinite(qty)||qty<=0||qty>available||qty>x.stock)return;
     if(p.paymentType==="cash"&&!shiftOpen()){showToast("افتح وردية لتسجيل المبلغ المسترد نقدًا.",true);return;}
     var amount=qty*Number(line.unitCost);stockMove(x.id,"purchase_return",-qty,p.invoiceNo,"مرتجع للمورد "+p.supplierName,line.unitCost);
@@ -591,8 +591,8 @@
     var returns=state.salesReturns.filter(function(r){return r.dayKey===dayKey();});
     var returned=returns.reduce(function(sum,r){return sum+Number(r.amount||0);},0);
     var cogs=sales.reduce(function(sum,o){return sum+Number(o.cogs||0);},0)-returns.reduce(function(sum,r){return sum+Number(r.cogsReturned||0);},0);
-    var expenses=state.treasuryMovements.filter(function(m){return m.dayKey===dayKey()&&m.type==="expense";}).reduce(function(sum,m){return sum+Number(m.amount||0);},0);
-    var rows=[["البند","القيمة"],["إجمالي المبيعات",gross],["الخصومات",discounts],["المرتجعات",returned],["صافي المبيعات",gross-discounts-returned],["تكلفة البضاعة المباعة",cogs],["مجمل الربح",gross-discounts-returned-cogs],["المصروفات التشغيلية",expenses],["صافي الربح",gross-discounts-returned-cogs-expenses]];
+    var expenses=state.treasuryMovements.filter(function(m){return m.dayKey===dayKey()&&m.type==="expense";}).reduce(function(sum,m){return sum+Number(m.amount||0);},0);var wasteCost=state.wasteRecords.filter(function(w){return w.dayKey===dayKey();}).reduce(function(sum,w){return sum+Number(w.cost||0);},0);
+    var rows=[["البند","القيمة"],["إجمالي المبيعات",gross],["الخصومات",discounts],["المرتجعات",returned],["صافي المبيعات",gross-discounts-returned],["تكلفة البضاعة المباعة",cogs],["مجمل الربح",gross-discounts-returned-cogs],["المصروفات التشغيلية",expenses],["الهالك والتالف",wasteCost],["صافي الربح",gross-discounts-returned-cogs-expenses-wasteCost]];
     var csv="\uFEFF"+rows.map(function(row){return row.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
     downloadFile("grill-smart-accounting-"+dayKey()+".csv",csv,"text/csv;charset=utf-8");
   }
