@@ -169,9 +169,12 @@ test("first-run setup seeds editable starter ingredients and recipes once", asyn
 
 
 test("partial sales returns restore stock proportionally and allow a final settlement", async ({ page }) => {
-  let returnPromptCount = 0;
-  page.on("dialog", dialog => { if (dialog.type === "prompt") dialog.accept(returnPromptCount++ === 0 ? "25" : "75"); else dialog.accept(); });
   await page.goto("/");
+  // Stub the browser prompt directly so the two return percentages are deterministic in CI.
+  await page.evaluate(() => {
+    const returnValues = ["25", "75"];
+    window.prompt = () => returnValues.length ? returnValues.shift() : null;
+  });
   await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
   await page.reload();
   await page.locator("#testModeBtn").click();
@@ -186,6 +189,9 @@ test("partial sales returns restore stock proportionally and allow a final settl
   await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
   await expect(page.locator("#toast")).toContainText("تم تسجيل المرتجع بنسبة 25%");
+  const partialState = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_test_v1")));
+  expect(partialState.salesReturns).toHaveLength(1);
+  expect(partialState.orders[0].returnedRatio).toBeCloseTo(0.25, 5);
   await expect(page.locator("#ordersTableBody")).toContainText("تم التسليم");
   await page.locator('[data-view="inventory"]').click();
   const beefAfterPartial = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
@@ -193,6 +199,9 @@ test("partial sales returns restore stock proportionally and allow a final settl
   await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
   await expect(page.locator("#ordersTableBody")).toContainText("مرتجع");
+  const finalState = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_test_v1")));
+  expect(finalState.salesReturns).toHaveLength(2);
+  expect(finalState.orders[0].returnedRatio).toBe(1);
   await page.locator('[data-view="inventory"]').click();
   const beef = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
   await expect(beef.locator("td").nth(2)).toHaveText("20.000");
