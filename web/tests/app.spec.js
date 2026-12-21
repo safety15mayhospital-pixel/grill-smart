@@ -168,7 +168,8 @@ test("first-run setup seeds editable starter ingredients and recipes once", asyn
 
 
 test("partial sales returns restore stock proportionally and allow a final settlement", async ({ page }) => {
-  page.on("dialog", dialog => dialog.accept(dialog.type === "prompt" ? "25" : undefined));
+  let returnPromptCount = 0;
+  page.on("dialog", dialog => dialog.accept(dialog.type === "prompt" ? (returnPromptCount++ === 0 ? "25" : "75") : undefined));
   await page.goto("/");
   await page.locator("#testModeBtn").click();
   await page.locator('[data-view="pos"]').click();
