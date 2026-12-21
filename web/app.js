@@ -3,6 +3,7 @@
   var STORAGE_KEY = "grill_smart_web_v1";
   var TEST_STORAGE_KEY = "grill_smart_web_test_v1";
   var isTestMode = false;
+  try { isTestMode = sessionStorage.getItem("grill_smart_test_mode") === "1"; } catch (sessionError) {}
   function activeStorageKey(){ return isTestMode ? TEST_STORAGE_KEY : STORAGE_KEY; }
   var activeCategory = "الكل";
   var activeOrderType = "takeaway";
@@ -211,13 +212,13 @@
   }
   function toggleTestMode(){
     if(!isTestMode){
-      saveState();isTestMode=true;
+      saveState();isTestMode=true;try{sessionStorage.setItem("grill_smart_test_mode","1");}catch(sessionError){}
       state=loadState(TEST_STORAGE_KEY);
       if(!localStorage.getItem(TEST_STORAGE_KEY)){state=testDataSeed();saveState();}
       cart=[];$("discountInput").value="0";renderAll();updateTestModeUI();
       showToast("وضع الاختبار منفصل تمامًا عن بيانات المطعم.");
     }else{
-      saveState();isTestMode=false;state=loadState(STORAGE_KEY);
+      saveState();isTestMode=false;try{sessionStorage.removeItem("grill_smart_test_mode");}catch(sessionError){}state=loadState(STORAGE_KEY);
       cart=[];$("discountInput").value="0";renderAll();updateTestModeUI();
       showToast("تم الرجوع إلى بيانات المطعم الفعلية.");
     }
