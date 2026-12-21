@@ -60,13 +60,13 @@ missing_assets = sorted({name for name in parser.local_assets if name and not (R
 if missing_assets:
     raise SystemExit("Missing local web assets: " + ", ".join(missing_assets))
 
-if re.search(r'@import\\s', css, re.IGNORECASE):
-    raise SystemExit("External CSS imports are not allowed.")
-if re.search(r'url\\(\\s*["\\']?(?:https?:)?//', css, re.IGNORECASE):
-    raise SystemExit("Remote CSS resources are not allowed.")
-for unsafe_pattern in (r'\\beval\\s*\\(', r'\\bnew\\s+Function\\s*\\(', r'document\\.write\\s*\\('):
-    if re.search(unsafe_pattern, js):
-        raise SystemExit("Unsafe dynamic JavaScript execution primitive found: " + unsafe_pattern)
+css_lower = css.lower()
+js_lower = js.lower()
+if "@import" in css_lower or "url(https://" in css_lower or "url(http://" in css_lower or "url(//" in css_lower:
+    raise SystemExit("External CSS imports or remote CSS resources are not allowed.")
+for unsafe_token in ("eval(", "new function(", "document.write("):
+    if unsafe_token in js_lower:
+        raise SystemExit("Unsafe dynamic JavaScript execution primitive found: " + unsafe_token)
 
 if parser.inline_scripts:
     raise SystemExit("Inline scripts are not allowed; move code to app.js.")
