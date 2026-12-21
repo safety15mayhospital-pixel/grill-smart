@@ -8,7 +8,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   page.on("pageerror", error => pageErrors.push(error.message));
-  page.on("dialog", dialog => dialog.accept());
+  page.on("dialog", dialog => { if (dialog.type() === "prompt") dialog.accept("100"); else dialog.accept(); });
 
   await page.goto("/");
   await expect(page.locator("#pageTitle")).toHaveText("الكاشير");
@@ -69,10 +69,12 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await page.locator(".purchase-inventory").first().selectOption("test-beef");
   await page.locator(".purchase-qty").first().fill("2");
   await page.locator(".purchase-cost").first().fill("200");
+  await page.locator(".purchase-expiry").first().fill("2027-01-01");
   await page.locator("#purchaseForm button[type=submit]").click();
   await expect(page.locator("#purchasesTableBody tr")).toHaveCount(1);
   const supplierRow = page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" });
   await expect(supplierRow.locator("td").nth(2)).toContainText("400.00");
+  await expect(page.locator("#expiryBatchesBody")).toContainText("2027-01-01");
 
   // Supplier payment and operating expense reduce the till; the electronic side is not added to cash.
   await page.locator('[data-view="shifts"]').click();
@@ -82,15 +84,30 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await page.locator("#treasuryDescription").fill("سداد تجريبي");
   await page.locator("#treasuryForm button[type=submit]").click();
   await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("390.00");
+  await page.locator('[data-view="purchases"]').click();
+  page.once("dialog", dialog => dialog.accept("0.5"));
+  await page.locator("#purchasesTableBody [data-return-purchase]").click();
+  await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("290.00");
+  await page.locator('[data-view="shifts"]').click();
   await page.locator("#treasuryType").selectOption("expense");
   await page.locator("#treasuryAmount").fill("5");
   await page.locator("#treasuryDescription").fill("مصروف تجربة");
+  await page.locator("#expenseResponsible").fill("مسؤول الوردية");
   await page.locator("#treasuryForm button[type=submit]").click();
+  await expect(page.locator("#treasuryTableBody")).toContainText("كهرباء");
+  await page.locator('[data-view="inventory"]').click();
+  await page.locator("#movementInventory").selectOption("test-beef");
+  await page.locator("#movementType").selectOption("waste");
+  await page.locator("#movementQty").fill("0.25");
+  await page.locator("#movementNotes").fill("تلف أثناء التخزين");
+  await page.locator("#movementResponsible").fill("مسؤول المخزن");
+  await page.locator("#stockMovementForm button[type=submit]").click();
 
   // Verify the full accounting equation and CSV export (UTF-8 BOM is generated in the app).
   await page.locator('[data-view="reports"]').click();
   await expect(page.locator("#accountingStatement")).toContainText("صافي المبيعات");
   await expect(page.locator("#accountingStatement")).toContainText("تكلفة البضاعة المباعة");
+  await expect(page.locator("#accountingStatement")).toContainText("الهالك والتالف");
   await expect(page.locator("#accountingStatement")).toContainText("صافي الربح");
   await page.locator('[data-view="orders"]').click();
   const [csvDownload] = await Promise.all([
@@ -116,7 +133,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   const backupPath = await backup.path();
   const backupJson = JSON.parse(fs.readFileSync(backupPath, "utf8"));
   expect(backupJson.mode).toBe("test");
-  for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"]) {
+  for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns","stockBatches","wasteRecords"]) {
     expect(Array.isArray(backupJson.state[key])).toBeTruthy();
   }
   await page.locator("#restoreFile").setInputFiles(backupPath);
@@ -149,4 +166,32 @@ test("first-run setup seeds editable starter ingredients and recipes once", asyn
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_v1")));
   expect(saved.starterCatalogSeeded).toBe(true);
   expect(saved.inventory.every(item => item.stock === 0 && item.unitCost === 0)).toBe(true);
+});
+
+
+test("partial sales returns restore stock proportionally and allow a final settlement", async ({ page }) => {
+  let returnPromptCount = 0;
+  page.on("dialog", dialog => { if (dialog.type === "prompt") dialog.accept(returnPromptCount++ === 0 ? "25" : "75"); else dialog.accept(); });
+  await page.goto("/");
+  await page.locator("#testModeBtn").click();
+  await page.locator('[data-view="pos"]').click();
+  await page.locator('[data-add-product="g001"]').click();
+  await page.locator("#saveOrderBtn").click();
+  await page.locator('[data-close-modal="receiptModal"]').first().click();
+  await page.locator('[data-view="kitchen"]').click();
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-view="orders"]').click();
+  await page.locator("[data-return-order]").click();
+  await expect(page.locator("#ordersTableBody")).toContainText("تم التسليم");
+  await page.locator('[data-view="inventory"]').click();
+  const beefAfterPartial = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
+  await expect(beefAfterPartial.locator("td").nth(2)).toHaveText("19.813");
+  await page.locator('[data-view="orders"]').click();
+  await page.locator("[data-return-order]").click();
+  await expect(page.locator("#ordersTableBody")).toContainText("مرتجع");
+  await page.locator('[data-view="inventory"]').click();
+  const beef = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
+  await expect(beef.locator("td").nth(2)).toHaveText("20.000");
 });
