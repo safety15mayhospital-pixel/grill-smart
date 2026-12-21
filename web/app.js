@@ -648,7 +648,7 @@
   function openWhatsApp(order,message) {
     if(!order)return;
     var phone=whatsappPhone(order.customerPhone);
-    var url="https://web.whatsapp.com/send"+(phone?"?phone="+encodeURIComponent(phone):"?")+" &text="+encodeURIComponent(message);
+    var url="https://web.whatsapp.com/send?"+(phone?"phone="+encodeURIComponent(phone)+"&":"")+"text="+encodeURIComponent(message);
     // Use a real anchor click inside the user's click gesture; window.open with noopener can return null even when it opens.
     var link=document.createElement("a");
     link.href=url;link.target="_blank";link.rel="noopener noreferrer";
