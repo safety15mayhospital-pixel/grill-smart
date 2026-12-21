@@ -98,3 +98,8 @@
  .main-area:has(#view-pos.active) .welcome-banner p{font-size:10px}
  .main-area:has(#view-pos.active) .banner-stat strong{font-size:23px}
 }
+
+/* Clear WhatsApp actions in invoice and order history */
+.receipt-whatsapp-action{display:inline-flex!important;visibility:visible!important;opacity:1!important;background:#16a765!important;color:#fff!important;border:1px solid #119657!important;font-weight:800!important;min-height:42px;padding:11px 18px!important;}
+.receipt-whatsapp-action:hover{background:#118b54!important;}
+.whatsapp-mini-btn{color:#12834b!important;border-color:#bfe5cf!important;background:#effaf3!important;font-weight:800!important;}
