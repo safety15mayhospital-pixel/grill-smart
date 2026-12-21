@@ -29,3 +29,72 @@
 .prep-order-total{padding-top:12px;font-size:11px;color:#718079}.prep-order-total span{display:flex;gap:5px}.prep-order-total b{color:#173a35}
 .prep-pricing{margin-top:16px}
 @media(max-width:650px){.prep-summary{grid-template-columns:1fr 1fr}.prep-orders{grid-template-columns:1fr}.prep-ingredients{grid-template-columns:1fr}}
+
+
+/* Expanded cashier workspace: use the full available screen and make touch targets easier to use */
+.main-area:has(#view-pos.active) .content{width:100%;max-width:none;padding:28px 30px 42px}
+.main-area:has(#view-pos.active) .pos-layout{grid-template-columns:minmax(0,1fr) minmax(390px,30%);gap:22px;align-items:stretch}
+.main-area:has(#view-pos.active) .catalog-panel{padding:26px;min-height:calc(100vh - 245px)}
+.main-area:has(#view-pos.active) .catalog-heading h2,.main-area:has(#view-pos.active) .cart-header h2{font-size:21px}
+.main-area:has(#view-pos.active) .catalog-heading p,.main-area:has(#view-pos.active) .cart-header p{font-size:13px}
+.main-area:has(#view-pos.active) .search-box{width:min(330px,38%);padding:3px 13px}
+.main-area:has(#view-pos.active) .search-box input{font-size:15px;padding:12px 0}
+.main-area:has(#view-pos.active) .category-tabs{gap:10px;padding:20px 0 17px}
+.main-area:has(#view-pos.active) .category-tabs button{font-size:14px;padding:11px 18px;border-radius:10px}
+.main-area:has(#view-pos.active) .offer-strip{gap:11px;margin-bottom:17px}
+.main-area:has(#view-pos.active) .offer-chip{font-size:13px;padding:10px 14px}
+.main-area:has(#view-pos.active) .products-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:15px}
+.main-area:has(#view-pos.active) .product-card{min-height:195px;padding:17px;border-radius:15px}
+.main-area:has(#view-pos.active) .product-symbol{width:56px;height:56px;font-size:29px;margin-bottom:13px}
+.main-area:has(#view-pos.active) .product-card h3{font-size:15px;line-height:1.7}
+.main-area:has(#view-pos.active) .product-card .product-unit{font-size:12px}
+.main-area:has(#view-pos.active) .product-price{font-size:16px}
+.main-area:has(#view-pos.active) .product-add{width:38px;height:38px;font-size:25px;border-radius:10px}
+.main-area:has(#view-pos.active) .cart-panel{padding:22px 21px;top:88px;min-height:calc(100vh - 220px)}
+.main-area:has(#view-pos.active) .cart-items{max-height:min(42vh,520px);min-height:150px}
+.main-area:has(#view-pos.active) .cart-count{width:36px;height:36px;font-size:15px}
+.main-area:has(#view-pos.active) .cart-item{padding:14px 0;gap:9px}
+.main-area:has(#view-pos.active) .cart-item-name{font-size:14px}
+.main-area:has(#view-pos.active) .cart-item-price{font-size:12px}
+.main-area:has(#view-pos.active) .qty-control button{width:30px;height:30px;font-size:16px}
+.main-area:has(#view-pos.active) .calc-row{font-size:14px}
+.main-area:has(#view-pos.active) .calc-total{font-size:17px;padding:14px 0}
+.main-area:has(#view-pos.active) .order-details{gap:14px}
+.main-area:has(#view-pos.active) .order-type-switch button{padding:11px 9px;font-size:13px}
+.main-area:has(#view-pos.active) .order-details label{font-size:12px}
+.main-area:has(#view-pos.active) .order-details input,.main-area:has(#view-pos.active) .order-details select{min-height:43px;font-size:13px}
+.main-area:has(#view-pos.active) #saveOrderBtn{min-height:52px;font-size:16px}
+.main-area:has(#view-pos.active) .welcome-banner{min-height:155px;padding:28px 34px}
+.main-area:has(#view-pos.active) .welcome-banner h2{font-size:25px}
+.main-area:has(#view-pos.active) .welcome-banner p{font-size:14px}
+.main-area:has(#view-pos.active) .banner-stat strong{font-size:35px}
+@media(max-width:1250px){
+ .main-area:has(#view-pos.active) .content{padding:22px 20px 34px}
+ .main-area:has(#view-pos.active) .pos-layout{grid-template-columns:minmax(0,1fr) minmax(340px,36%);gap:15px}
+ .main-area:has(#view-pos.active) .catalog-panel{padding:19px}
+ .main-area:has(#view-pos.active) .products-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:11px}
+ .main-area:has(#view-pos.active) .product-card{min-height:175px;padding:13px}
+}
+@media(max-width:930px){
+ .main-area:has(#view-pos.active) .content{padding:20px 16px 30px}
+ .main-area:has(#view-pos.active) .pos-layout{grid-template-columns:1fr}
+ .main-area:has(#view-pos.active) .catalog-panel{min-height:unset}
+ .main-area:has(#view-pos.active) .cart-panel{min-height:unset}
+ .main-area:has(#view-pos.active) .cart-items{max-height:360px}
+}
+@media(max-width:650px){
+ .main-area:has(#view-pos.active) .content{padding:14px 10px 24px}
+ .main-area:has(#view-pos.active) .catalog-panel{padding:13px}
+ .main-area:has(#view-pos.active) .catalog-heading h2,.main-area:has(#view-pos.active) .cart-header h2{font-size:17px}
+ .main-area:has(#view-pos.active) .category-tabs button{font-size:12px;padding:9px 13px}
+ .main-area:has(#view-pos.active) .products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .main-area:has(#view-pos.active) .product-card{min-height:158px;padding:10px}
+ .main-area:has(#view-pos.active) .product-symbol{width:42px;height:42px;font-size:22px}
+ .main-area:has(#view-pos.active) .product-card h3{font-size:12px}
+ .main-area:has(#view-pos.active) .product-price{font-size:13px}
+ .main-area:has(#view-pos.active) .cart-panel{padding:15px 13px}
+ .main-area:has(#view-pos.active) .welcome-banner{min-height:130px;padding:17px}
+ .main-area:has(#view-pos.active) .welcome-banner h2{font-size:17px}
+ .main-area:has(#view-pos.active) .welcome-banner p{font-size:10px}
+ .main-area:has(#view-pos.active) .banner-stat strong{font-size:23px}
+}
