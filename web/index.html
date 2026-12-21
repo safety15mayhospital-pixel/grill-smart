@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173a35">
+  <meta name="description" content="مشويات سمارت - نظام ويب لإدارة الكاشير والطلبات والمطبخ.">
+  <title>مشويات سمارت | إدارة المطعم</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#pos" aria-label="مشويات سمارت">
+        <span class="brand-mark" aria-hidden="true">🔥</span>
+        <span><strong>مشويات سمارت</strong><small>إدارة المطعم بذكاء</small></span>
+      </a>
+      <div class="sidebar-label">القائمة الرئيسية</div>
+      <nav class="main-nav" aria-label="التنقل الرئيسي">
+        <button class="nav-link active" data-view="pos"><span class="nav-icon">▦</span> الكاشير <kbd>1</kbd></button>
+        <button class="nav-link" data-view="orders"><span class="nav-icon">▤</span> الطلبات <kbd>2</kbd></button>
+        <button class="nav-link" data-view="kitchen"><span class="nav-icon">♨</span> شاشة المطبخ <kbd>3</kbd></button>
+        <button class="nav-link" data-view="menu"><span class="nav-icon">☷</span> الأصناف والعروض <kbd>4</kbd></button>
+        <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> التقارير <kbd>5</kbd></button>
+        <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span> الإعدادات <kbd>6</kbd></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="storage-card"><span class="storage-indicator"></span><div><strong>الحفظ على هذا الجهاز</strong><small>حفظ تلقائي داخل المتصفح</small></div></div>
+      <div class="sidebar-bottom"><span class="tiny-flame">🔥</span><span>مشويات سمارت <small>نسخة ويب أولية</small></span><span class="version-tag">WEB 1.0</span></div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="فتح القائمة">☰</button>
+          <div><p class="eyebrow">نظام إدارة المطعم</p><h1 id="pageTitle">الكاشير</h1></div>
+        </div>
+        <div class="topbar-actions">
+          <div class="live-clock"><span class="live-dot"></span><span id="liveClock">--:--</span></div>
+          <button class="btn btn-quiet" id="backupTopBtn" type="button"><span>⇩</span> نسخة احتياطية</button>
+          <div class="avatar">م</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="view-section active" id="view-pos" data-view-section>
+          <div class="welcome-banner">
+            <div><span class="banner-kicker">أهلاً بك في مشويات سمارت</span><h2>خلّي الطلب أسرع… والخدمة أذكى.</h2><p>اختر الأصناف وأضفها للطلب، ورقم الدور والفاتورة بيتجهزوا تلقائيًا.</p></div>
+            <div class="banner-stat"><span>طلبات اليوم</span><strong id="todayOrdersCount">0</strong><small>من بداية اليوم</small></div>
+            <div class="banner-illustration" aria-hidden="true">🍢</div>
+          </div>
+          <div class="first-run-notice" id="firstRunNotice"><span>ⓘ</span><div><strong>تنبيه قبل أول استخدام</strong><p>القائمة الحالية أصناف بداية تجريبية. راجع الأسعار والأصناف من «الأصناف والعروض» قبل تسجيل مبيعات فعلية.</p></div><button id="dismissNotice" aria-label="إغلاق التنبيه">×</button></div>
+
+          <div class="pos-layout">
+            <section class="catalog-panel">
+              <div class="catalog-heading"><div><h2>قائمة الأصناف</h2><p>اضغط على الصنف لإضافته للطلب</p></div><label class="search-box"><span>⌕</span><input id="productSearch" type="search" placeholder="ابحث عن صنف..." autocomplete="off"></label></div>
+              <div class="category-tabs" id="categoryFilters"></div>
+              <div class="offer-strip" id="offerStrip"></div>
+              <div class="products-grid" id="productsGrid"></div>
+              <div class="catalog-empty hidden" id="catalogEmpty">لا توجد أصناف مطابقة. أضف أصنافك من شاشة الأصناف والعروض.</div>
+            </section>
+
+            <aside class="cart-panel">
+              <div class="cart-header"><div><h2>الطلب الحالي</h2><p>راجع تفاصيل الطلب قبل الحفظ</p></div><span class="cart-count" id="cartCount">0</span></div>
+              <div class="cart-items" id="cartItems"><div class="cart-empty"><span>🧾</span><strong>الطلب لسه فاضي</strong><small>اختار أصناف من القائمة وابدأ الطلب</small></div></div>
+              <div class="cart-calculation">
+                <div class="calc-row"><span>الإجمالي الفرعي</span><strong id="cartSubtotal">0.00</strong></div>
+                <div class="calc-row discount-row"><label for="discountInput">خصم (جنيه)</label><input id="discountInput" type="number" min="0" step="0.5" value="0"></div>
+                <div class="calc-row delivery-row hidden" id="deliveryRow"><span>خدمة التوصيل</span><strong id="deliveryAmount">0.00</strong></div>
+                <div class="calc-total"><span>الإجمالي المطلوب</span><strong id="cartTotal">0.00 <small>جنيه</small></strong></div>
+              </div>
+              <div class="order-details">
+                <div class="order-type-switch" id="orderTypeSwitch"><button type="button" class="selected" data-order-type="takeaway">سفري</button><button type="button" data-order-type="dinein">محلي</button><button type="button" data-order-type="delivery">توصيل</button></div>
+                <div class="form-grid">
+                  <label>اسم العميل <input id="customerName" type="text" placeholder="اختياري"></label>
+                  <label>رقم الهاتف <input id="customerPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+                  <label class="full-field">طريقة الدفع<select id="paymentMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option></select></label>
+                  <label class="full-field">ملاحظات الطلب <input id="orderNotes" type="text" placeholder="مثال: بدون شطة، زيادة طحينة..."></label>
+                </div>
+                <button class="btn btn-primary btn-save-order" id="saveOrderBtn" type="button"><span>✓</span> حفظ الطلب وإصدار الفاتورة</button>
+                <button class="btn btn-outline btn-clear-cart" id="clearCartBtn" type="button">إلغاء الطلب الحالي</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view-section" id="view-orders" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button></div>
+          <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
+          <div class="table-card"><div class="table-scroll"><table><thead><tr><th>رقم الطلب</th><th>الوقت</th><th>العميل</th><th>نوع الطلب</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="ordersTableBody"></tbody></table></div><div class="table-empty hidden" id="ordersEmpty">لا توجد طلبات في الفترة المحددة.</div></div>
+        </section>
+
+        <section class="view-section" id="view-kitchen" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">متابعة التحضير</p><h2>شاشة المطبخ</h2><p>تابع أرقام الأدوار وحالة كل طلب بدون الرجوع للكاشير.</p></div><span class="kitchen-live"><span class="live-dot"></span> متابعة مباشرة على نفس المتصفح</span></div>
+          <div class="kitchen-board" id="kitchenBoard"></div>
+        </section>
+
+        <section class="view-section" id="view-menu" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">إدارة قائمة المطعم</p><h2>الأصناف والعروض</h2><p>عدّل قائمة الطعام والأسعار، وأضف سعر عرض للصنف عند الحاجة.</p></div><button class="btn btn-primary" id="addProductBtn">＋ إضافة صنف جديد</button></div>
+          <div class="menu-summary" id="menuSummary"></div>
+          <div class="table-card"><div class="table-scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>السعر</th><th>سعر العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="menuTableBody"></tbody></table></div><div class="table-empty hidden" id="menuEmpty">لا توجد أصناف. أضف أول صنف للقائمة.</div></div>
+        </section>
+
+        <section class="view-section" id="view-reports" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">ملخص الأداء</p><h2>تقارير المطعم</h2><p>ملخص يومي للمبيعات والطلبات المسجلة على هذا الجهاز.</p></div><span class="report-date" id="reportDate"></span></div>
+          <div class="report-cards" id="reportCards"></div>
+          <div class="report-layout"><div class="table-card report-table-card"><div class="card-title-row"><h3>آخر الطلبات</h3><button class="text-button" data-go-view="orders">عرض الكل</button></div><div class="table-scroll"><table><thead><tr><th>الطلب</th><th>الوقت</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody id="recentOrdersBody"></tbody></table></div></div><div class="payment-card"><h3>طرق الدفع اليوم</h3><div id="paymentBreakdown"></div></div></div>
+        </section>
+
+        <section class="view-section" id="view-settings" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">تخصيص البرنامج</p><h2>إعدادات المطعم</h2><p>بيانات الفاتورة وشكل عرض الأصناف والنسخ الاحتياطي.</p></div></div>
+          <div class="settings-grid">
+            <form class="settings-card" id="settingsForm">
+              <h3>بيانات المطعم</h3><p>تظهر هذه البيانات في الفاتورة المطبوعة.</p>
+              <label>اسم المطعم<input id="settingRestaurantName" type="text" maxlength="60"></label>
+              <label>رقم الهاتف<input id="settingRestaurantPhone" type="tel" inputmode="tel"></label>
+              <label>عبارة أسفل الفاتورة<input id="settingReceiptFooter" type="text" maxlength="100"></label>
+              <label>رسوم التوصيل الافتراضية (جنيه)<input id="settingDeliveryFee" type="number" min="0" step="0.5"></label>
+              <label>حجم كروت الأصناف<select id="settingCardSize"><option value="comfortable">مريح</option><option value="compact">مضغوط - أصناف أكثر</option><option value="large">كبير - أزرار أوضح</option></select></label>
+              <button class="btn btn-primary" type="submit">حفظ الإعدادات</button>
+            </form>
+            <div class="settings-card">
+              <h3>البيانات والنسخ الاحتياطي</h3><p>احتفظ بنسخة من بياناتك خارج المتصفح بشكل دوري.</p>
+              <div class="backup-action"><div><strong>تنزيل نسخة احتياطية</strong><small>الأصناف والطلبات والإعدادات في ملف JSON.</small></div><button class="btn btn-outline" id="backupBtn">تنزيل النسخة</button></div>
+              <div class="backup-action"><div><strong>استعادة نسخة</strong><small>استبدال بيانات هذا المتصفح بملف نسخة احتياطية.</small></div><button class="btn btn-outline" id="restoreBtn">اختيار ملف</button></div>
+              <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+              <div class="privacy-note"><strong>مهم:</strong> هذه النسخة تحفظ البيانات محليًا في المتصفح على هذا الجهاز. مسح بيانات المتصفح أو استخدام جهاز آخر لا ينقل الطلبات تلقائيًا. لا تستخدمها كقاعدة مشتركة بين عدة أجهزة بعد.</div>
+              <div class="backup-action danger-action"><div><strong>إعادة بيانات البداية</strong><small>يمسح بيانات هذا المتصفح ويرجع قائمة الأصناف التجريبية.</small></div><button class="btn btn-danger-outline" id="resetDataBtn">إعادة الضبط</button></div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="app-footer"><span>مشويات سمارت © <span id="footerYear"></span></span><span>بيانات هذه النسخة محفوظة محليًا في المتصفح</span></footer>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+    <div class="modal receipt-modal"><div class="modal-heading"><h2 id="receiptTitle">تم حفظ الطلب بنجاح</h2><button class="icon-button" data-close-modal="receiptModal" aria-label="إغلاق">×</button></div><div id="receiptContent" class="receipt-paper"></div><div class="modal-actions"><button class="btn btn-outline" id="printReceiptBtn">طباعة الفاتورة</button><button class="btn btn-whatsapp" id="receiptWhatsappBtn">مشاركة واتساب</button><button class="btn btn-primary" data-close-modal="receiptModal">تم</button></div></div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="productModal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="modal product-modal"><div class="modal-heading"><div><p class="eyebrow">إدارة قائمة الطعام</p><h2 id="productModalTitle">إضافة صنف</h2></div><button class="icon-button" data-close-modal="productModal" aria-label="إغلاق">×</button></div>
+      <form id="productForm" class="product-form">
+        <input id="productId" type="hidden">
+        <label>اسم الصنف<input id="productName" type="text" required maxlength="70" placeholder="مثال: وجبة كفتة"></label>
+        <div class="two-fields"><label>القسم<input id="productCategory" type="text" list="categorySuggestions" required maxlength="35" placeholder="مشويات"></label><label>وحدة البيع<input id="productUnit" type="text" maxlength="20" value="وجبة"></label></div>
+        <datalist id="categorySuggestions"><option value="مشويات"><option value="وجبات"><option value="فراخ"><option value="سندوتشات"><option value="إضافات"><option value="مشروبات"></datalist>
+        <div class="two-fields"><label>السعر الأساسي (جنيه)<input id="productPrice" type="number" min="0.01" step="0.01" required></label><label>سعر العرض (اختياري)<input id="productOfferPrice" type="number" min="0" step="0.01" placeholder="اتركه فارغًا بدون عرض"></label></div>
+        <label class="checkbox-label"><input id="productActive" type="checkbox" checked> الصنف متاح للبيع</label>
+        <div class="modal-actions"><button class="btn btn-primary" type="submit">حفظ الصنف</button><button class="btn btn-outline" type="button" data-close-modal="productModal">إلغاء</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
