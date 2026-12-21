@@ -44,7 +44,7 @@
       </header>
 
       <main class="content">
-        <section class="view-section active" id="view-pos">
+        <section class="view-section active" id="view-pos" data-view-section>
           <div class="welcome-banner">
             <div><span class="banner-kicker">أهلاً بك في مشويات سمارت</span><h2>خلّي الطلب أسرع… والخدمة أذكى.</h2><p>اختر الأصناف وأضفها للطلب، ورقم الدور والفاتورة بيتجهزوا تلقائيًا.</p></div>
             <div class="banner-stat"><span>طلبات اليوم</span><strong id="todayOrdersCount">0</strong><small>من بداية اليوم</small></div>
@@ -85,30 +85,30 @@
           </div>
         </section>
 
-        <section class="view-section" id="view-orders">
+        <section class="view-section" id="view-orders" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button></div>
           <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
           <div class="table-card"><div class="table-scroll"><table><thead><tr><th>رقم الطلب</th><th>الوقت</th><th>العميل</th><th>نوع الطلب</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="ordersTableBody"></tbody></table></div><div class="table-empty hidden" id="ordersEmpty">لا توجد طلبات في الفترة المحددة.</div></div>
         </section>
 
-        <section class="view-section" id="view-kitchen">
+        <section class="view-section" id="view-kitchen" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">متابعة التحضير</p><h2>شاشة المطبخ</h2><p>تابع أرقام الأدوار وحالة كل طلب بدون الرجوع للكاشير.</p></div><span class="kitchen-live"><span class="live-dot"></span> متابعة مباشرة على نفس المتصفح</span></div>
           <div class="kitchen-board" id="kitchenBoard"></div>
         </section>
 
-        <section class="view-section" id="view-menu">
+        <section class="view-section" id="view-menu" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">إدارة قائمة المطعم</p><h2>الأصناف والعروض</h2><p>عدّل قائمة الطعام والأسعار، وأضف سعر عرض للصنف عند الحاجة.</p></div><button class="btn btn-primary" id="addProductBtn">＋ إضافة صنف جديد</button></div>
           <div class="menu-summary" id="menuSummary"></div>
           <div class="table-card"><div class="table-scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>السعر</th><th>سعر العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="menuTableBody"></tbody></table></div><div class="table-empty hidden" id="menuEmpty">لا توجد أصناف. أضف أول صنف للقائمة.</div></div>
         </section>
 
-        <section class="view-section" id="view-reports">
+        <section class="view-section" id="view-reports" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">ملخص الأداء</p><h2>تقارير المطعم</h2><p>ملخص يومي للمبيعات والطلبات المسجلة على هذا الجهاز.</p></div><span class="report-date" id="reportDate"></span></div>
           <div class="report-cards" id="reportCards"></div>
           <div class="report-layout"><div class="table-card report-table-card"><div class="card-title-row"><h3>آخر الطلبات</h3><button class="text-button" data-go-view="orders">عرض الكل</button></div><div class="table-scroll"><table><thead><tr><th>الطلب</th><th>الوقت</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody id="recentOrdersBody"></tbody></table></div></div><div class="payment-card"><h3>طرق الدفع اليوم</h3><div id="paymentBreakdown"></div></div></div>
         </section>
 
-        <section class="view-section" id="view-settings">
+        <section class="view-section" id="view-settings" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">تخصيص البرنامج</p><h2>إعدادات المطعم</h2><p>بيانات الفاتورة وشكل عرض الأصناف والنسخ الاحتياطي.</p></div></div>
           <div class="settings-grid">
             <form class="settings-card" id="settingsForm">
