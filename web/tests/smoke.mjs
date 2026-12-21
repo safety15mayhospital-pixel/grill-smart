@@ -20,24 +20,21 @@ try {
     await page.locator("#view-" + view + ".active").waitFor();
   }
   await page.locator("#testModeBtn").click();
-  await page.locator("#view-pos").waitFor({ state: "visible" });
+  await page.locator('[data-view="pos"]').click();
+  await page.locator("#view-pos.active").waitFor();
   await page.locator('[data-add-product="g001"]').click();
   await page.locator("#saveOrderBtn").click();
   await page.locator("#receiptModal:not(.hidden)").waitFor();
   await page.locator('[data-close-modal="receiptModal"]').first().click();
   await page.locator('[data-view="orders"]').click();
   await page.locator("#ordersTableBody tr").first().waitFor();
+  const cancelDialog = page.waitForEvent("dialog");
   await page.locator("#ordersTableBody [data-cancel-order]").first().click();
-  page.once("dialog", dialog => dialog.accept());
-  // The cancellation click may already have opened its confirm dialog; retry only if the row remains.
-  if (await page.locator("#ordersTableBody [data-cancel-order]").count()) {
-    await page.locator("#ordersTableBody [data-cancel-order]").first().click();
-    page.once("dialog", dialog => dialog.accept());
-  }
+  (await cancelDialog).accept();
   await page.locator('[data-view="reports"]').click();
   await page.locator("#accountingStatement").waitFor();
   const backupPromise = page.waitForEvent("download");
-  await page.locator("#backupBtn").click();
+  await page.locator("#backupTopBtn").click();
   const backup = await backupPromise;
   const backupPath = "/tmp/grill-smart-test-backup.json";
   await backup.saveAs(backupPath);
@@ -45,6 +42,7 @@ try {
   for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"]) {
     if (!Array.isArray(backupJson.state[key])) throw new Error("حقل النسخ الاحتياطي مفقود: " + key);
   }
+  await page.locator('[data-view="orders"]').click();
   const csvPromise = page.waitForEvent("download");
   await page.locator("#exportAccountingCsvBtn").click();
   const csv = await csvPromise;
