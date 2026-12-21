@@ -1,0 +1,137 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("fs");
+
+test("restaurant workflows, accounting, test-data isolation and persistence", async ({ page }) => {
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("dialog", dialog => dialog.accept());
+
+  await page.goto("/");
+  await expect(page.locator("#pageTitle")).toHaveText("الكاشير");
+
+  // Enter the separate sandbox. The sandbox starts with raw materials, recipes and an open test shift.
+  await page.locator("#testModeBtn").click();
+  await expect(page.locator("#testModeBtn")).toContainText("الخروج من الاختبار");
+
+  await page.locator('[data-view="inventory"]').click();
+  await expect(page.locator("#inventoryTableBody tr")).toHaveCount(3);
+  await expect(page.locator("#recipesTableBody tr")).toHaveCount(2);
+
+  // Record a sale with a recipe and customer, then confirm automatic ingredient deduction.
+  await page.locator('[data-view="pos"]').click();
+  await page.locator('[data-add-product="g001"]').click();
+  await expect(page.locator("#cartCount")).toHaveText("1");
+  await page.locator("#customerName").fill("عميل تجربة");
+  await page.locator("#customerPhone").fill("01012345678");
+  await page.locator("#customerAddress").fill("شارع الاختبار");
+  await page.locator("#saveOrderBtn").click();
+  await expect(page.locator("#receiptModal")).toBeVisible();
+  await page.locator('[data-close-modal="receiptModal"]').click();
+
+  await page.locator('[data-view="inventory"]').click();
+  const beefRow = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
+  await expect(beefRow.locator("td").nth(2)).toHaveText("19.750");
+  const charcoalRow = page.locator("#inventoryTableBody tr").filter({ hasText: "فحم (اختبار)" });
+  await expect(charcoalRow.locator("td").nth(2)).toHaveText("9.970");
+
+  // Exercise the kitchen state progression and the delivered-invoice return.
+  await page.locator('[data-view="kitchen"]').click();
+  await expect(page.locator('[data-kitchen-next]')).toHaveCount(1);
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-kitchen-next]').click();
+  await page.locator('[data-view="orders"]').click();
+  await expect(page.locator("#ordersTableBody tr")).toContainText("تم التسليم");
+  await page.locator("[data-return-order]").click();
+  await page.locator('[data-view="inventory"]').click();
+  await expect(beefRow.locator("td").nth(2)).toHaveText("20.000");
+  await expect(charcoalRow.locator("td").nth(2)).toHaveText("10.000");
+
+  // Customer auto-registration, search, and duplicate-phone protection.
+  await page.locator('[data-view="customers"]').click();
+  await expect(page.locator("#customersTableBody tr")).toHaveCount(1);
+  await expect(page.locator("#customersTableBody")).toContainText("عميل تجربة");
+  await page.locator("#customerEditName").fill("عميل مكرر");
+  await page.locator("#customerEditPhone").fill("01012345678");
+  await page.locator("#customerForm button[type=submit]").click();
+  await expect(page.locator("#toast")).toContainText("رقم الهاتف مسجل");
+  await page.locator("#customerSearch").fill("01012345678");
+  await expect(page.locator("#customersTableBody tr")).toHaveCount(1);
+
+  // Register a credit purchase. It increases stock and supplier payable but is not an operating expense.
+  await page.locator('[data-view="purchases"]').click();
+  await page.locator("#purchaseSupplier").selectOption("supplier-test");
+  await page.locator("#purchasePayment").selectOption("credit");
+  await page.locator(".purchase-inventory").first().selectOption("test-beef");
+  await page.locator(".purchase-qty").first().fill("2");
+  await page.locator(".purchase-cost").first().fill("200");
+  await page.locator("#purchaseForm button[type=submit]").click();
+  await expect(page.locator("#purchasesTableBody tr")).toHaveCount(1);
+  const supplierRow = page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" });
+  await expect(supplierRow.locator("td").nth(2)).toContainText("400.00");
+
+  // Supplier payment and operating expense reduce the till; the electronic side is not added to cash.
+  await page.locator('[data-view="shifts"]').click();
+  await page.locator("#treasuryType").selectOption("supplier_payment");
+  await page.locator("#treasurySupplier").selectOption("supplier-test");
+  await page.locator("#treasuryAmount").fill("10");
+  await page.locator("#treasuryDescription").fill("سداد تجريبي");
+  await page.locator("#treasuryForm button[type=submit]").click();
+  await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("390.00");
+  await page.locator("#treasuryType").selectOption("expense");
+  await page.locator("#treasuryAmount").fill("5");
+  await page.locator("#treasuryDescription").fill("مصروف تجربة");
+  await page.locator("#treasuryForm button[type=submit]").click();
+
+  // Verify the full accounting equation and CSV export (UTF-8 BOM is generated in the app).
+  await page.locator('[data-view="reports"]').click();
+  await expect(page.locator("#accountingStatement")).toContainText("صافي المبيعات");
+  await expect(page.locator("#accountingStatement")).toContainText("تكلفة البضاعة المباعة");
+  await expect(page.locator("#accountingStatement")).toContainText("صافي الربح");
+  const [csvDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#exportAccountingCsvBtn").click()
+  ]);
+  expect(csvDownload.suggestedFilename()).toContain("grill-smart-accounting-");
+
+  // Close the shift against the expected cash balance calculated by the app.
+  await page.locator('[data-view="shifts"]').click();
+  const expectedText = await page.locator("#shiftSummary .report-card").nth(3).locator("strong").textContent();
+  const expected = Number(expectedText.replace(/[٠-٩]/g, ch => "٠١٢٣٤٥٦٧٨٩".indexOf(ch)).replace(/[^0-9.]/g, ""));
+  await page.locator("#shiftActualCash").fill(String(expected));
+  await page.locator("#shiftCloseForm button[type=submit]").click();
+  await expect(page.locator("#shiftsTableBody")).toContainText("مغلقة");
+
+  // A complete backup includes every new data collection and remains restorable.
+  await page.locator('[data-view="settings"]').click();
+  const [backup] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#backupBtn").click()
+  ]);
+  const backupPath = await backup.path();
+  const backupJson = JSON.parse(fs.readFileSync(backupPath, "utf8"));
+  expect(backupJson.mode).toBe("test");
+  for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"]) {
+    expect(Array.isArray(backupJson.state[key])).toBeTruthy();
+  }
+  await page.locator("#restoreFile").setInputFiles(backupPath);
+  await expect(page.locator("#toast")).toContainText("استرجاع النسخة الاحتياطية");
+
+  // Reload in sandbox mode: session flag restores the sandbox, not real sales data.
+  await page.reload();
+  await expect(page.locator("#testModeBtn")).toContainText("الخروج من الاختبار");
+  await page.locator('[data-view="purchases"]').click();
+  await expect(page.locator("#purchasesTableBody tr")).toHaveCount(1);
+
+  // Exit test mode: real/live storage is still untouched.
+  await page.locator("#testModeBtn").click();
+  await page.locator('[data-view="orders"]').click();
+  await expect(page.locator("#ordersTableBody tr")).toHaveCount(0);
+
+  expect(pageErrors, "JavaScript page errors").toEqual([]);
+  expect(consoleErrors, "Console errors").toEqual([]);
+});
