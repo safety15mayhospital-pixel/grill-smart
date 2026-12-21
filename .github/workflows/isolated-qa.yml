@@ -1,0 +1,90 @@
+name: Grill Smart isolated QA
+
+on:
+  push:
+    branches:
+      - qa/full-audit-20261221
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout QA branch and history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Restore and verify source archive from preserved Git history
+        shell: bash
+        run: |
+          set -euo pipefail
+          SNAPSHOT="84dbc701deea29587d2862f71330e8b435f47eb4"
+          : > source-archive.b64
+          for n in $(seq -w 1 14); do
+            path="$SNAPSHOT:source.part$n"
+            git show "$path" >> source-archive.b64
+          done
+          base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
+          ACTUAL="$(sha256sum grill-smart-cloud-source.zip | awk '{print $1}')"
+          EXPECTED="0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
+          echo "Archive SHA-256: $ACTUAL"
+          test "$ACTUAL" = "$EXPECTED"
+          python build_cloud.py
+          rm -f source-archive.b64 grill-smart-cloud-source.zip
+          echo "Verified source archive and restored app files."
+
+      - name: Install application dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Compile Python sources
+        run: python -m py_compile server.py build_update_package.py tests/smoke_test.py
+
+      - name: Run isolated integration smoke tests
+        shell: bash
+        run: |
+          set +e
+          python -m unittest discover -s tests -p "smoke_test.py" -v 2>&1 | tee qa-results.txt
+          rc=$?
+          echo "SMOKE_EXIT_CODE=$rc" | tee -a qa-results.txt
+          exit "$rc"
+
+      - name: Publish test summary
+        if: always()
+        shell: bash
+        run: |
+          echo "Grill Smart isolated QA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+          echo "Runner uses temporary SQLite created by smoke_test.py." >> "$GITHUB_STEP_SUMMARY"
+          echo "Original restaurant database is not present in this workflow." >> "$GITHUB_STEP_SUMMARY"
+          if [ -f qa-results.txt ]; then
+            tail -n 80 qa-results.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Smoke test did not start; inspect source restore/dependency steps." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload QA logs and reviewed source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grill-smart-qa-review
+          path: |
+            qa-results.txt
+            server.py
+            requirements.txt
+            VERSION
+            templates/index.html
+            static/app.js
+            static/style.css
+          if-no-files-found: warn
+          retention-days: 14
