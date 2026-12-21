@@ -1,6 +1,9 @@
 (function () {
   "use strict";
   var STORAGE_KEY = "grill_smart_web_v1";
+  var TEST_STORAGE_KEY = "grill_smart_web_test_v1";
+  var isTestMode = false;
+  function activeStorageKey(){ return isTestMode ? TEST_STORAGE_KEY : STORAGE_KEY; }
   var activeCategory = "الكل";
   var activeOrderType = "takeaway";
   var cart = [];
@@ -24,32 +27,33 @@
 
   function freshState() {
     return {
-      version: 1,
+      version: 2,
       products: DEFAULT_PRODUCTS.map(function (p) { return Object.assign({}, p); }),
-      orders: [],
+      orders: [], inventory: [], stockMovements: [], recipes: [], suppliers: [], purchases: [],
+      treasuryMovements: [], shifts: [], customers: [], salesReturns: [],
       settings: {restaurantName:"مشويات سمارت",restaurantPhone:"",receiptFooter:"شكرًا لزيارتكم… نورتونا",deliveryFee:0,cardSize:"comfortable"},
       dismissedFirstRun: false
     };
   }
 
-  function loadState() {
+  function loadState(key) {
+    var targetKey=key||activeStorageKey();
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return freshState();
-      var parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) return freshState();
-      parsed.settings = Object.assign(freshState().settings, parsed.settings || {});
+      var raw=localStorage.getItem(targetKey); if(!raw)return freshState();
+      var parsed=JSON.parse(raw);
+      if(!parsed||!Array.isArray(parsed.products)||!Array.isArray(parsed.orders)||(parsed.version!==1&&parsed.version!==2))return freshState();
+      var defaults=freshState(), oldVersion=parsed.version;
+      ["products","orders","inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"].forEach(function(k){if(!Array.isArray(parsed[k]))parsed[k]=defaults[k];});
+      parsed.settings=Object.assign(defaults.settings,parsed.settings||{});parsed.version=2;
+      parsed.orders.forEach(function(o){if(typeof o.cogs!=="number")o.cogs=0;if(!Array.isArray(o.stockLines))o.stockLines=[];});
+      if(oldVersion!==2){try{localStorage.setItem(targetKey,JSON.stringify(parsed));}catch(migrationError){console.error("Migration save failed",migrationError);}}
       return parsed;
-    } catch (err) {
-      console.error("Could not load local data", err);
-      return freshState();
-    }
+    } catch(err){console.error("Could not load local data",err);return freshState();}
   }
-
-  var state = loadState();
+  var state=loadState();
   function saveState() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
-    catch (err) { showToast("تعذر حفظ البيانات. مساحة المتصفح قد تكون ممتلئة.",true); console.error(err); return false; }
+    try{state.version=2;localStorage.setItem(activeStorageKey(),JSON.stringify(state));return true;}
+    catch(err){showToast("تعذر حفظ البيانات. مساحة المتصفح قد تكون ممتلئة.",true);console.error(err);return false;}
   }
   function $(id) { return document.getElementById(id); }
   function money(value) { return (Number(value) || 0).toFixed(2); }
@@ -69,7 +73,7 @@
   }
   function orderTypeLabel(value) { return value==="dinein"?"محلي":value==="delivery"?"توصيل":"سفري"; }
   function paymentLabel(value) { return ({cash:"نقدي",card:"بطاقة",wallet:"محفظة إلكترونية",other:"أخرى"})[value]||"نقدي"; }
-  function statusLabel(value) { return ({new:"جديد",preparing:"قيد التجهيز",ready:"جاهز",delivered:"تم التسليم",cancelled:"ملغي"})[value]||value; }
+  function statusLabel(value) { return ({new:"جديد",preparing:"قيد التجهيز",ready:"جاهز",delivered:"تم التسليم",cancelled:"ملغي",returned:"مرتجع"})[value]||value; }
   function statusClass(value) { return "status-"+(["new","preparing","ready","delivered","cancelled"].indexOf(value)>=0?value:"new"); }
   function statusBadge(value) { return '<span class="status-pill '+statusClass(value)+'">'+escapeHtml(statusLabel(value))+'</span>'; }
   function dailyOrders() { var today=dayKey(); return state.orders.filter(function(o){return o.dayKey===today;}); }
@@ -80,7 +84,7 @@
   function totalValue() { return Math.max(0,subtotal()-discountValue()+deliveryFee()); }
 
   function switchView(view) {
-    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات"};
+    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
     document.querySelectorAll("[data-view-section]").forEach(function(el){el.classList.toggle("active",el.id==="view-"+view);});
     document.querySelectorAll(".nav-link").forEach(function(el){el.classList.toggle("active",el.getAttribute("data-view")===view);});
     $("pageTitle").textContent=names[view]||"مشويات سمارت"; $("sidebar").classList.remove("open");
