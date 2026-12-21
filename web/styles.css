@@ -9,3 +9,5 @@
 @media(max-width:520px){.report-extra-grid{grid-template-columns:1fr 1fr}.form-actions{align-items:stretch}.form-actions .btn{flex:1}.form-actions strong{width:100%;margin:0}.recipe-line{grid-template-columns:1fr auto}.recipe-line select{grid-column:1/-1}.purchase-line{grid-template-columns:1fr 1fr auto}.purchase-line select{grid-column:1/-1}.accounting-statement h3{font-size:13px}.statement-row.statement-final strong{font-size:14px}}
 
 .sidebar{overflow-y:auto}.main-nav{overflow-y:auto;max-height:calc(100vh - 330px)}
+
+.purchase-line{grid-template-columns:minmax(140px,1.3fr) minmax(75px,.6fr) minmax(90px,.7fr) minmax(130px,.9fr) auto}.purchase-expiry{width:100%;min-width:0;padding:9px;border:1px solid #e1e9e4;border-radius:8px;background:#fff;font-size:11px}@media(max-width:800px){.purchase-line{grid-template-columns:1fr 1fr}.purchase-line select{grid-column:1/-1}.purchase-expiry{grid-column:1/-1}}
