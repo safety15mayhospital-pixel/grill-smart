@@ -122,11 +122,11 @@
   function totalValue() { return Math.max(0,subtotal()-discountValue()+deliveryFee()); }
 
   function switchView(view) {
-    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
+    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",prep:"صفحة التحضير",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
     document.querySelectorAll("[data-view-section]").forEach(function(el){el.classList.toggle("active",el.id==="view-"+view);});
     document.querySelectorAll(".nav-link").forEach(function(el){el.classList.toggle("active",el.getAttribute("data-view")===view);});
     $("pageTitle").textContent=names[view]||"مشويات سمارت"; $("sidebar").classList.remove("open");
-    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings(); if(view==="inventory")renderInventory(); if(view==="purchases")renderPurchases(); if(view==="shifts")renderShifts(); if(view==="customers")renderCustomers();
+    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="prep")renderPrep(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings(); if(view==="inventory")renderInventory(); if(view==="purchases")renderPurchases(); if(view==="shifts")renderShifts(); if(view==="customers")renderCustomers();
   }
 
   function renderCategories() {
@@ -549,6 +549,33 @@
       return '<div class="kitchen-column"><h3>'+col.title+'<span>'+list.length+'</span></h3>'+(cards||'<div class="kitchen-empty">لا توجد طلبات هنا حاليًا</div>')+'</div>';
     }).join("");
   }
+  function productCostStatus(productId){
+    var recipe=recipeFor(productId);
+    if(!recipe||!recipe.lines||!recipe.lines.length)return {known:false,cost:0,reason:"لا توجد وصفة"};
+    var missing=recipe.lines.filter(function(line){var item=inv(line.inventoryId);return !item||!(Number(item.unitCost)>0);});
+    return {known:missing.length===0,cost:recipeCost(recipe),reason:missing.length?"أدخل تكلفة شراء الخامات":"مكتملة"};
+  }
+  function renderPrep(){
+    var active=state.orders.filter(function(o){return ["new","preparing","ready"].indexOf(o.status)>=0;}).sort(function(a,b){return new Date(a.createdAt)-new Date(b.createdAt);});
+    var totalItems=active.reduce(function(sum,o){return sum+o.items.reduce(function(n,i){return n+Number(i.qty||0);},0);},0);
+    $("prepSummary").innerHTML='<div class="report-card"><span>طلبات تحت التحضير</span><strong>'+active.length+'</strong></div><div class="report-card"><span>إجمالي الوجبات</span><strong>'+totalItems+'</strong></div><div class="report-card"><span>خامات مرتبطة بوصفات</span><strong>'+state.recipes.length+'</strong></div>';
+    $("prepOrders").innerHTML=active.length?active.map(function(order){
+      var itemRows=order.items.map(function(line){
+        var recipe=recipeFor(line.id),product=state.products.find(function(p){return p.id===line.id;}),status=productCostStatus(line.id);
+        var components=recipe&&recipe.lines.length?recipe.lines.map(function(part){var ingredient=inv(part.inventoryId);return '<li><span>'+escapeHtml(ingredient?ingredient.name:"خامة غير موجودة")+'</span><b>'+money(Number(part.qty)*Number(line.qty))+' '+escapeHtml(ingredient?ingredient.unit:"")+'</b></li>';}).join(""):'<li>لا توجد وصفة مسجلة</li>';
+        var unitPrice=Number(line.unitPrice||0),unitCost=status.cost,profit=unitPrice-unitCost;
+        return '<div class="prep-item"><div class="prep-item-head"><strong>'+escapeHtml(line.name)+'</strong><span>الكمية: '+Number(line.qty)+'</span></div><ul class="prep-ingredients">'+components+'</ul><div class="prep-finance"><span>تكلفة الوحدة <b>'+(status.known?money(unitCost)+" ج":"غير مكتملة")+'</b></span><span>سعر البيع <b>'+money(unitPrice)+' ج</b></span><span>الربح المتوقع <b>'+(status.known?money(profit)+" ج":"—")+'</b></span></div></div>';
+      }).join("");
+      var orderCostKnown=order.items.every(function(line){return productCostStatus(line.id).known;});
+      var orderCost=order.items.reduce(function(sum,line){return sum+productCostStatus(line.id).cost*Number(line.qty);},0);
+      var nextLabel=order.status==="new"?"بدء التحضير":order.status==="preparing"?"تحديد كجاهز":"تسليم الطلب";
+      return '<article class="prep-order-card"><div class="prep-order-head"><div><strong>دور #'+String(order.orderNo).padStart(3,"0")+'</strong><span>'+escapeHtml(order.customerName||"عميل نقدي")+' · '+timeText(order.createdAt)+'</span></div>'+statusBadge(order.status)+'</div><div class="prep-order-items">'+itemRows+'</div><div class="prep-order-total"><span>إجمالي البيع <b>'+money(order.total)+' ج</b></span><span>تكلفة الخامات <b>'+(orderCostKnown?money(orderCost)+" ج":"غير مكتملة")+'</b></span><button class="btn btn-primary btn-small" data-prep-next="'+escapeHtml(order.id)+'">'+nextLabel+'</button></div>'+(order.notes?'<p class="kitchen-note">ملاحظات: '+escapeHtml(order.notes)+'</p>':'')+'</article>';
+    }).join(""):'<div class="kitchen-empty">لا توجد طلبات تحتاج إلى تحضير حاليًا.</div>';
+    $("prepPricingBody").innerHTML=state.products.filter(function(p){return p.active!==false;}).map(function(p){
+      var c=productCostStatus(p.id),price=Number(p.price||0),profit=price-c.cost,margin=price>0?profit/price*100:0;
+      return '<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+(c.known?money(c.cost)+" ج":"—")+'</td><td>'+money(price)+' ج</td><td>'+(c.known?money(profit)+" ج":"—")+'</td><td>'+(c.known?money(margin)+"%":"—")+'</td><td>'+(c.known?'<span class="status-pill status-ready">مكتملة</span>':'<span class="status-pill status-cancelled">'+escapeHtml(c.reason)+'</span>')+'</td></tr>';
+    }).join("");
+  }
   function renderMenu() {
     var activeCount=state.products.filter(function(p){return p.active!==false;}).length;
     var offersCount=state.products.filter(function(p){return p.active!==false&&p.offerPrice!=null&&Number(p.offerPrice)>0&&Number(p.offerPrice)<Number(p.price);}).length;
@@ -708,7 +735,7 @@
     saveState();applyCardSize();renderCart();showToast("تم حفظ الإعدادات.");
   }
   function renderAll() {
-    renderCategories();renderOfferStrip();renderProducts();renderCart();renderDailyCount();renderOrders();renderKitchen();renderMenu();renderReports();renderSettings();renderInventory();renderPurchases();renderShifts();renderCustomers();
+    renderCategories();renderOfferStrip();renderProducts();renderCart();renderDailyCount();renderOrders();renderKitchen();renderPrep();renderMenu();renderReports();renderSettings();renderInventory();renderPurchases();renderShifts();renderCustomers();
     $("firstRunNotice").classList.toggle("hidden",!!state.dismissedFirstRun); $("footerYear").textContent=new Date().getFullYear();
   }
   function updateClock(){ $("liveClock").textContent=new Date().toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}); }
@@ -723,6 +750,7 @@
     var type=event.target.closest("[data-order-type]"); if(type){setOrderType(type.getAttribute("data-order-type"));return;}
     var next=event.target.closest("[data-next-status]"); if(next){updateOrderStatus(next.getAttribute("data-next-status"));return;}
     var kitchen=event.target.closest("[data-kitchen-next]"); if(kitchen){updateOrderStatus(kitchen.getAttribute("data-kitchen-next"));return;}
+    var prepNext=event.target.closest("[data-prep-next]"); if(prepNext){updateOrderStatus(prepNext.getAttribute("data-prep-next"));renderPrep();return;}
     var whatsapp=event.target.closest("[data-whatsapp-order]"); if(whatsapp){var order=state.orders.find(function(o){return o.id===whatsapp.getAttribute("data-whatsapp-order");});if(order)openWhatsApp(order,readyMessage(order));return;}
     var cancel=event.target.closest("[data-cancel-order]"); if(cancel){cancelOrder(cancel.getAttribute("data-cancel-order"));return;}
     var returned=event.target.closest("[data-return-order]"); if(returned){returnOrder(returned.getAttribute("data-return-order"));return;}
