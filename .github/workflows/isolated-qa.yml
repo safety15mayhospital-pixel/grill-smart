@@ -52,6 +52,18 @@ jobs:
           with zipfile.ZipFile("grill-smart-cloud-source.zip") as z:
               for info in z.infolist():
                   print("member=", info.filename, "compressed=", info.compress_size, "size=", info.file_size, "offset=", info.header_offset)
+              for member in z.infolist():
+                  try:
+                      with z.open(member) as stream:
+                          total_read = 0
+                          while True:
+                              block = stream.read(1024)
+                              if not block:
+                                  break
+                              total_read += len(block)
+                      print("MEMBER_OK=", member.filename, "read=", total_read)
+                  except Exception as exc:
+                      print("MEMBER_ERROR=", member.filename, type(exc).__name__, str(exc))
               info = z.getinfo("server.py")
               off = info.header_offset
               sig, = struct.unpack_from("<I", raw, off)
