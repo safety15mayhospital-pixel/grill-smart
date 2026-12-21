@@ -77,6 +77,7 @@
                   <label>اسم العميل <input id="customerName" type="text" placeholder="اختياري"></label>
                   <label>رقم الهاتف <input id="customerPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></label>
                   <label class="full-field">طريقة الدفع<select id="paymentMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option></select></label>
+                  <label class="full-field">عنوان التوصيل (اختياري) <input id="customerAddress" type="text" placeholder="عنوان العميل"></label>
                   <label class="full-field">ملاحظات الطلب <input id="orderNotes" type="text" placeholder="مثال: بدون شطة، زيادة طحينة..."></label>
                 </div>
                 <button class="btn btn-primary btn-save-order" id="saveOrderBtn" type="button"><span>✓</span> حفظ الطلب وإصدار الفاتورة</button>
@@ -87,8 +88,8 @@
         </section>
 
         <section class="view-section" id="view-orders" data-view-section>
-          <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button></div>
-          <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
+          <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><div class="heading-actions"><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button><button class="btn btn-outline" id="exportAccountingCsvBtn">تصدير التقرير المحاسبي</button></div></div>
+          <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option><option value="returned">مرتجع</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
           <div class="table-card"><div class="table-scroll"><table><thead><tr><th>رقم الطلب</th><th>الوقت</th><th>العميل</th><th>نوع الطلب</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="ordersTableBody"></tbody></table></div><div class="table-empty hidden" id="ordersEmpty">لا توجد طلبات في الفترة المحددة.</div></div>
         </section>
 
