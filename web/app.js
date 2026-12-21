@@ -33,7 +33,8 @@
       orders: [], inventory: [], stockMovements: [], recipes: [], suppliers: [], purchases: [],
       treasuryMovements: [], shifts: [], customers: [], salesReturns: [],
       settings: {restaurantName:"مشويات سمارت",restaurantPhone:"",receiptFooter:"شكرًا لزيارتكم… نورتونا",deliveryFee:0,cardSize:"comfortable"},
-      dismissedFirstRun: false
+      dismissedFirstRun: false,
+      starterCatalogSeeded: false
     };
   }
 
@@ -56,6 +57,42 @@
     try{state.version=2;localStorage.setItem(activeStorageKey(),JSON.stringify(state));return true;}
     catch(err){showToast("تعذر حفظ البيانات. مساحة المتصفح قد تكون ممتلئة.",true);console.error(err);return false;}
   }
+  function seedStarterCatalog(){
+    if(isTestMode||state.starterCatalogSeeded)return;
+    if(!state.inventory.length&&!state.recipes.length){
+      var starterItems=[
+        ["raw-beef","لحم مفروم بلدي","كجم",0,0],["raw-chicken","صدور فراخ","كجم",0,0],
+        ["raw-whole-chicken","فرخة كاملة","قطعة",0,0],["raw-rice","أرز بسمتي","كجم",0,0],
+        ["raw-tahini","طحينة","كجم",0,0],["raw-tomato","طماطم","كجم",0,0],
+        ["raw-cucumber","خيار","كجم",0,0],["raw-onion","بصل","كجم",0,0],
+        ["raw-parsley","بقدونس","كجم",0,0],["raw-bread","عيش/خبز","قطعة",0,0],
+        ["raw-oil","زيت","كجم",0,0],["raw-lemon","ليمون","كجم",0,0],
+        ["raw-spices","خلطة توابل مشويات","كجم",0,0],["raw-charcoal","فحم","كجم",0,0],
+        ["raw-water","مياه معدنية","قطعة",0,0],["raw-soda","كانز مشروبات","علبة",0,0],
+        ["raw-yogurt","زبادي تتبيلة","كجم",0,0],["raw-garlic","ثوم","كجم",0,0]
+      ];
+      state.inventory=starterItems.map(function(x){return {id:x[0],name:x[1],unit:x[2],stock:x[3],minStock:0,unitCost:x[4]};});
+      var recipes=[
+        ["g001",[["raw-beef",.25],["raw-spices",.01],["raw-onion",.03],["raw-charcoal",.02]]],
+        ["g002",[["raw-chicken",.22],["raw-yogurt",.03],["raw-spices",.01],["raw-oil",.01],["raw-charcoal",.02]]],
+        ["g003",[["raw-whole-chicken",.25],["raw-spices",.02],["raw-charcoal",.03]]],
+        ["g004",[["raw-whole-chicken",.5],["raw-spices",.03],["raw-charcoal",.05]]],
+        ["g005",[["raw-whole-chicken",1],["raw-spices",.05],["raw-charcoal",.08]]],
+        ["g006",[["raw-beef",.15],["raw-bread",1],["raw-onion",.02],["raw-spices",.008],["raw-charcoal",.01]]],
+        ["g007",[["raw-chicken",.15],["raw-bread",1],["raw-yogurt",.02],["raw-spices",.008],["raw-charcoal",.01]]],
+        ["g008",[["raw-rice",.18],["raw-oil",.01]]],
+        ["g009",[["raw-tahini",.05],["raw-lemon",.005],["raw-garlic",.003]]],
+        ["g010",[["raw-tomato",.08],["raw-cucumber",.05],["raw-onion",.02],["raw-parsley",.005],["raw-lemon",.005]]],
+        ["g011",[["raw-water",1]]],
+        ["g012",[["raw-soda",1]]]
+      ];
+      state.recipes=recipes.map(function(r){return {id:"starter-"+r[0],productId:r[0],lines:r[1].map(function(l){return {inventoryId:l[0],qty:l[1]};})};});
+    }
+    state.starterCatalogSeeded=true;
+    saveState();
+  }
+  seedStarterCatalog();
+
   function $(id) { return document.getElementById(id); }
   function money(value) { return (Number(value) || 0).toFixed(2); }
   function escapeHtml(value) {

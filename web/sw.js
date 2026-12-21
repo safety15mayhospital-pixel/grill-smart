@@ -1,5 +1,5 @@
 "use strict";
-var CACHE_NAME = "grill-smart-web-v2";
+var CACHE_NAME = "grill-smart-web-v3";
 var APP_FILES = ["./","./index.html","./styles.css","./app.js","./manifest.webmanifest"];
 self.addEventListener("install", function(event) {
   event.waitUntil(caches.open(CACHE_NAME).then(function(cache){return cache.addAll(APP_FILES);}).then(function(){return self.skipWaiting();}));
