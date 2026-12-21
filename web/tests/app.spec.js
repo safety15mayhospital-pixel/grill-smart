@@ -315,13 +315,32 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
 test("POS layout remains usable on a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const layout = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth,
-    cardHeight: document.querySelector(".product-card")?.getBoundingClientRect().height || 0,
-    saveHeight: document.querySelector("#saveOrderBtn")?.getBoundingClientRect().height || 0
-  }));
-  expect(layout.document).toBeLessThanOrEqual(layout.viewport + 1);
+  const layout = await page.evaluate(() => {
+    const offenders = Array.from(document.querySelectorAll("body *")).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        tag: element.tagName,
+        id: element.id,
+        className: typeof element.className === "string" ? element.className.slice(0, 100) : "",
+        left: Math.round(rect.left),
+        right: Math.round(rect.right),
+        width: Math.round(rect.width),
+        position: style.position,
+        transform: style.transform
+      };
+    }).filter(item => item.width > 0 && (item.right > window.innerWidth + 1 || item.left < -1))
+      .sort((a, b) => b.right - a.right)
+      .slice(0, 15);
+    return {
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      cardHeight: document.querySelector(".product-card")?.getBoundingClientRect().height || 0,
+      saveHeight: document.querySelector("#saveOrderBtn")?.getBoundingClientRect().height || 0,
+      offenders
+    };
+  });
+  expect(layout.document, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.viewport + 1);
   expect(layout.cardHeight).toBeGreaterThanOrEqual(170);
   expect(layout.saveHeight).toBeGreaterThanOrEqual(48);
   await page.locator("#mobileMenuBtn").click();
