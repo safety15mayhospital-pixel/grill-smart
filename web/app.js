@@ -84,7 +84,7 @@
   function totalValue() { return Math.max(0,subtotal()-discountValue()+deliveryFee()); }
 
   function switchView(view) {
-    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
+    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
     document.querySelectorAll("[data-view-section]").forEach(function(el){el.classList.toggle("active",el.id==="view-"+view);});
     document.querySelectorAll(".nav-link").forEach(function(el){el.classList.toggle("active",el.getAttribute("data-view")===view);});
     $("pageTitle").textContent=names[view]||"مشويات سمارت"; $("sidebar").classList.remove("open");
@@ -143,7 +143,7 @@
   function inv(id){return state.inventory.find(function(x){return x.id===id;});}
   function recipeFor(id){return state.recipes.find(function(x){return x.productId===id;});}
   function recipeCost(r){return (r?r.lines:[]).reduce(function(s,l){var x=inv(l.inventoryId);return s+(x?Number(x.unitCost)*Number(l.qty):0);},0);}
-  function stockLabel(t){return ({opening:"رصيد افتتاحي",receipt:"شراء / استلام",production:"صرف إنتاج",waste:"هالك",purchase_return:"مرتجع مشتريات",adjust_in:"تسوية زيادة",adjust_out:"تسوية عجز",stocktake:"جرد فعلي",sale:"خصم بيع تلقائي",cancel_return:"عكس إلغاء",sales_return:"مرتجع بيع"})[t]||t;}
+  function stockLabel(t){return ({opening:"رصيد افتتاحي",receipt:"شراء / استلام",production_issue:"صرف إنتاج",waste:"هالك",purchase_return:"مرتجع مشتريات",adjustment_in:"تسوية زيادة",adjustment_out:"تسوية عجز",stocktake:"جرد فعلي",sale:"خصم بيع تلقائي",cancel_return:"عكس إلغاء",sales_return:"مرتجع بيع"})[t]||t;}
   function treasuryLabel(t){return ({sale_cash:"مبيعات نقدية",expense:"مصروف تشغيلي",supplier_payment:"سداد مورد",additional_income:"إيراد إضافي",deposit:"إيداع",withdrawal:"سحب",purchase_payment:"شراء خامات نقدًا",sale_cancel:"عكس بيع ملغي",sale_refund:"رد مبيعات"})[t]||t;}
   function stockMove(id,type,delta,ref,note,cost){
     var x=inv(id),d=Number(delta);if(!x)throw new Error("الخامة غير موجودة.");
@@ -333,19 +333,27 @@
   }
   function returnOrder(id){
     var o=state.orders.find(function(x){return x.id===id;});if(!o||o.status!=="delivered"){showToast("المرتجع متاح للطلبات المسلّمة فقط.",true);return;}
+    if(o.paymentMethod==="cash"&&!shiftOpen()){showToast("افتح وردية قبل رد مبلغ نقدي.",true);switchView("shifts");return;}
     if(!confirm("تأكيد رد كامل الطلب رقم "+o.orderNo+"؟"))return;
     restoreSale(o,"sales_return","مرتجع بيع "+o.orderNo);
     var ret={id:uid("ret"),orderId:o.id,orderNo:o.orderNo,amount:Math.max(0,o.subtotal-o.discount),refundTotal:o.total,cogsReturned:o.cogs||0,dayKey:dayKey(),createdAt:new Date().toISOString()};
     state.salesReturns.unshift(ret);o.status="returned";
-    if(o.paymentMethod==="cash"&&shiftOpen())cashMovement("sale_refund",o.total,"رد فاتورة رقم "+o.orderNo);
+    if(o.paymentMethod==="cash")cashMovement("sale_refund",o.total,"رد فاتورة رقم "+o.orderNo);
     saveState();renderOrders();renderKitchen();renderInventory();renderShifts();renderReports();showToast("تم تسجيل المرتجع وإعادة مكونات الوصفة.");
   }
   function cancelNewOrder(id){
     var o=state.orders.find(function(x){return x.id===id;});if(!o||o.status!=="new"){showToast("الإلغاء متاح للطلب الجديد فقط.",true);return;}
+    if(o.paymentMethod==="cash"&&!shiftOpen()){showToast("افتح وردية قبل عكس تحصيل الطلب النقدي.",true);switchView("shifts");return;}
     if(!confirm("إلغاء الطلب الجديد رقم "+o.orderNo+"؟"))return;
     restoreSale(o,"cancel_return","عكس خصم مخزون لطلب ملغي "+o.orderNo);
-    if(o.paymentMethod==="cash"&&shiftOpen())cashMovement("sale_cancel",o.total,"عكس تحصيل طلب ملغي "+o.orderNo);
+    if(o.paymentMethod==="cash")cashMovement("sale_cancel",o.total,"عكس تحصيل طلب ملغي "+o.orderNo);
     o.status="cancelled";saveState();renderOrders();renderKitchen();renderInventory();renderShifts();renderReports();showToast("تم الإلغاء وإرجاع الخامات.");
+  }
+  function exportStockMovementsCsv(){
+    var rows=[["التاريخ","الخامة","نوع الحركة","الكمية","الرصيد بعد الحركة","تكلفة الوحدة","المرجع","ملاحظات"]];
+    state.stockMovements.forEach(function(m){rows.push([dateText(m.createdAt)+" "+timeText(m.createdAt),m.itemName,stockLabel(m.type),m.qtyDelta,m.balanceAfter,m.unitCost,m.reference,m.notes]);});
+    var csv="\\uFEFF"+rows.map(function(row){return row.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\\r\\n");
+    downloadFile("grill-smart-stock-movements-"+dayKey()+".csv",csv,"text/csv;charset=utf-8");
   }
   function renderCustomersAndFinance(){}
   function addAdditionalListeners(){
@@ -361,7 +369,7 @@
     $("stockMovementForm").addEventListener("submit",function(e){
       e.preventDefault();var x=inv($("movementInventory").value),type=$("movementType").value,qty=Number($("movementQty").value),delta=qty;
       if(!x||!Number.isFinite(qty)||qty<=0){showToast("اختر خامة وكمية صحيحة.",true);return;}
-      if(type==="stocktake")delta=qty-x.stock;else if(["production","waste","purchase_return","adjust_out"].indexOf(type)>=0)delta=-qty;
+      if(type==="stocktake")delta=qty-x.stock;else if(["production_issue","waste","purchase_return","adjustment_out"].indexOf(type)>=0)delta=-qty;
       if(x.stock+delta<-.000001){showToast("الرصيد غير كافٍ.",true);return;}
       stockMove(x.id,type,delta,"MANUAL",$("movementNotes").value,x.unitCost);saveState();$("stockMovementForm").reset();renderInventory();renderReports();showToast("تم تسجيل حركة المخزون.");
     });
@@ -414,6 +422,7 @@
     $("customerSearch").addEventListener("input",renderCustomers);
     $("testModeBtn").addEventListener("click",toggleTestMode);$("testDataSettingsBtn").addEventListener("click",toggleTestMode);$("clearTestDataBtn").addEventListener("click",clearTestData);
     $("exportAccountingCsvBtn").addEventListener("click",exportAccountingCsv);
+    $("exportStockCsvBtn").addEventListener("click",exportStockMovementsCsv);
     $("customerPhone").addEventListener("blur",function(){var k=phoneKey(this.value),c=state.customers.find(function(x){return phoneKey(x.phone)===k;});if(c&&!$("customerName").value.trim())$("customerName").value=c.name;});
     $("recipeLines").innerHTML="";addRecipeRow();$("purchaseLines").innerHTML="";addPurchaseRow();updateTestModeUI();
   }
@@ -573,9 +582,11 @@
     reader.onload=function(){
       try{
         var parsed=JSON.parse(String(reader.result||"")),recovered=parsed.state||parsed;
-        if(!recovered||recovered.version!==1||!Array.isArray(recovered.products)||!Array.isArray(recovered.orders)||!recovered.settings)throw new Error("invalid");
+        if(!recovered||(recovered.version!==1&&recovered.version!==2)||!Array.isArray(recovered.products)||!Array.isArray(recovered.orders)||!recovered.settings)throw new Error("invalid");
+        var defaults=freshState();["products","orders","inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"].forEach(function(k){if(!Array.isArray(recovered[k]))recovered[k]=defaults[k];});
+        recovered.settings=Object.assign(defaults.settings,recovered.settings||{});recovered.version=2;
         if(!window.confirm("سيتم استبدال بيانات هذا المتصفح بالنسخة المختارة. هل تريد المتابعة؟"))return;
-        state=recovered; if(!saveState())return; cart=[]; renderAll(); showToast("تم استرجاع النسخة الاحتياطية بنجاح.");
+        state=recovered; if(!saveState())return; cart=[]; renderAll(); showToast("تم استرجاع النسخة الاحتياطية الشاملة بنجاح.");
       }catch(err){showToast("الملف غير صالح أو لا يخص مشويات سمارت.",true);}
       finally{$("restoreFile").value="";}
     };
