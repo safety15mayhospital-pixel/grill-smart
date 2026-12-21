@@ -23,7 +23,8 @@
         <button class="nav-link" data-view="kitchen"><span class="nav-icon">♨</span> شاشة المطبخ <kbd>3</kbd></button>
         <button class="nav-link" data-view="prep"><span class="nav-icon">🍢</span> صفحة التحضير</button>
         <button class="nav-link" data-view="menu"><span class="nav-icon">☷</span> الأصناف والعروض <kbd>4</kbd></button>
-        <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span> المخزون والوصفات</button>
+        <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span> المخزون والخامات</button>
+        <button class="nav-link" data-view="recipes"><span class="nav-icon">📋</span> وصفات الأصناف</button>
         <button class="nav-link" data-view="purchases"><span class="nav-icon">🧾</span> الموردون والمشتريات</button>
         <button class="nav-link" data-view="shifts"><span class="nav-icon">▣</span> الورديات والخزينة</button>
         <button class="nav-link" data-view="customers"><span class="nav-icon">♙</span> العملاء</button>
@@ -117,6 +118,20 @@
         </section>
 
 
+        <section class="view-section" id="view-recipes" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">إعداد مكونات وتكلفة الوجبات</p><h2>وصفات الأصناف</h2><p>اربط كل صنف بالخامات والكميات المستخدمة فيه. تكلفة الوصفة تُحسب تلقائيًا من تكلفة وحدة كل خامة.</p></div></div>
+          <div class="settings-card module-card recipe-card">
+            <div class="section-heading compact-heading"><div><h3>وصفات الأصناف والتكلفة</h3><p>كل كمية هنا تُستهلك من المخزون عند بيع الصنف.</p></div></div>
+            <form id="recipeForm">
+              <label>الصنف<select id="recipeProduct" required></select></label>
+              <div id="recipeLines"></div>
+              <button class="btn btn-outline" type="button" id="addRecipeLineBtn">＋ إضافة مكون</button>
+              <button class="btn btn-primary" type="submit">حفظ الوصفة</button>
+            </form>
+            <div class="table-scroll recipe-cost-table"><table><thead><tr><th>الصنف</th><th>المكونات</th><th>تكلفة الوصفة</th><th>الإجراء</th></tr></thead><tbody id="recipesTableBody"></tbody></table></div>
+          </div>
+        </section>
+
         <section class="view-section" id="view-inventory" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">الخامات وتكلفة المنتج</p><h2>المخزون والوصفات</h2><p>أرصدة الخامات، الحركات، ربط الوصفات وتكلفة كل صنف.</p></div><span class="report-date" id="inventoryValue">قيمة المخزون: 0.00 ج</span></div>
           <div class="module-grid">
@@ -140,16 +155,6 @@
             </form>
           </div>
           <div class="table-card module-table"><div class="card-title-row"><h3>أرصدة الخامات</h3><span class="muted-text" id="inventoryWarnings"></span></div><div class="table-scroll"><table><thead><tr><th>الخامة</th><th>الوحدة</th><th>الرصيد</th><th>حد التنبيه</th><th>تكلفة الوحدة</th><th>قيمة الرصيد</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="inventoryTableBody"></tbody></table></div><div class="table-empty hidden" id="inventoryEmpty">لا توجد خامات مسجلة بعد.</div></div>
-          <div class="settings-card module-card recipe-card">
-            <div class="section-heading compact-heading"><div><h3>وصفات الأصناف والتكلفة</h3><p>كل كمية هنا تُستهلك من المخزون عند بيع الصنف.</p></div></div>
-            <form id="recipeForm">
-              <label>الصنف<select id="recipeProduct" required></select></label>
-              <div id="recipeLines"></div>
-              <button class="btn btn-outline" type="button" id="addRecipeLineBtn">＋ إضافة مكون</button>
-              <button class="btn btn-primary" type="submit">حفظ الوصفة</button>
-            </form>
-            <div class="table-scroll recipe-cost-table"><table><thead><tr><th>الصنف</th><th>المكونات</th><th>تكلفة الوصفة</th><th>الإجراء</th></tr></thead><tbody id="recipesTableBody"></tbody></table></div>
-          </div>
           <div class="table-card module-table"><div class="card-title-row"><h3>دفعات المخزون والصلاحية</h3><span class="muted-text">تنبيه للدفعات المنتهية أو التي تنتهي خلال 7 أيام</span></div><div class="table-scroll"><table><thead><tr><th>الخامة / المورد</th><th>تاريخ الصلاحية</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody id="expiryBatchesBody"></tbody></table></div></div><div class="table-card module-table"><div class="card-title-row"><h3>سجل حركات المخزون</h3><button class="btn btn-outline btn-small" id="exportStockCsvBtn">تصدير الحركات CSV</button></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الخامة</th><th>نوع الحركة</th><th>الكمية</th><th>الرصيد بعد الحركة</th><th>المرجع / الملاحظات</th></tr></thead><tbody id="stockMovementsBody"></tbody></table></div></div>
         </section>
 
@@ -234,7 +239,7 @@
   </div>
 
   <div class="modal-backdrop hidden" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
-    <div class="modal receipt-modal"><div class="modal-heading"><h2 id="receiptTitle">تم حفظ الطلب بنجاح</h2><button class="icon-button" data-close-modal="receiptModal" aria-label="إغلاق">×</button></div><div id="receiptContent" class="receipt-paper"></div><div class="modal-actions"><button class="btn btn-outline" id="printReceiptBtn">طباعة الفاتورة</button><button class="btn btn-whatsapp" id="receiptWhatsappBtn">مشاركة واتساب</button><button class="btn btn-primary" data-close-modal="receiptModal">تم</button></div></div>
+    <div class="modal receipt-modal"><div class="modal-heading"><h2 id="receiptTitle">تم حفظ الطلب بنجاح</h2><button class="icon-button" data-close-modal="receiptModal" aria-label="إغلاق">×</button></div><div id="receiptContent" class="receipt-paper"></div><div class="modal-actions"><button class="btn btn-outline" id="printReceiptBtn">طباعة الفاتورة</button><button class="btn btn-whatsapp receipt-whatsapp-action" id="receiptWhatsappBtn" type="button">إرسال الفاتورة عبر واتساب</button><button class="btn btn-primary" data-close-modal="receiptModal">تم</button></div></div>
   </div>
 
   <div class="modal-backdrop hidden" id="productModal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
