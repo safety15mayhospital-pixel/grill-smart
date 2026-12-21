@@ -30,7 +30,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await page.locator("#customerAddress").fill("شارع الاختبار");
   await page.locator("#saveOrderBtn").click();
   await expect(page.locator("#receiptModal")).toBeVisible();
-  await page.locator('[data-close-modal="receiptModal"]').click();
+  await page.getByRole("button", { name: "تم", exact: true }).click();
 
   await page.locator('[data-view="inventory"]').click();
   const beefRow = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
