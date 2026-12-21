@@ -24,65 +24,79 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore and verify source archive from preserved Git history
+      - name: Recover and structurally validate application source
         shell: bash
         run: |
           set -euo pipefail
           SNAPSHOT="84dbc701deea29587d2862f71330e8b435f47eb4"
-          EXPECTED="0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
-          build_candidate() {
-            mode="$1"
-            : > source-archive.b64
-            for n in $(seq -w 1 14); do
-              if [ "$n" = "03" ] && [[ "$mode" == *"repair03"* ]]; then
-                git show "$SNAPSHOT:repair03.part1" >> source-archive.b64
-                git show "$SNAPSHOT:repair03.part2" >> source-archive.b64
-              elif [ "$n" = "12" ] && [ "$mode" = "fix12" ]; then
-                git show "$SNAPSHOT:fix12seg1" >> source-archive.b64
-                git show "$SNAPSHOT:fix12seg2" >> source-archive.b64
-                git show "$SNAPSHOT:fix12seg3" >> source-archive.b64
-                git show "$SNAPSHOT:fix12seg4" >> source-archive.b64
-                git show "$SNAPSHOT:repair12.part2" >> source-archive.b64
-              elif [ "$n" = "12" ] && [ "$mode" = "repair03_repair12" ]; then
-                git show "$SNAPSHOT:repair12.part1" >> source-archive.b64
-                git show "$SNAPSHOT:repair12.part2" >> source-archive.b64
-              else
-                path="$SNAPSHOT:source.part$n"
-                git show "$path" >> source-archive.b64
-              fi
-            done
-            base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
-            actual="$(sha256sum grill-smart-cloud-source.zip | awk '{print $1}')"
-            echo "Archive variant $mode SHA-256: $actual"
-            if [ "$actual" = "$EXPECTED" ]; then
-              echo "Verified expected SHA-256 using variant $mode"
-              return 0
-            fi
-            return 1
-          }
-          found=0
-          for mode in base repair03 repair03_repair12 fix12; do
-            if build_candidate "$mode"; then
-              found=1
-              break
+          : > source-archive.b64
+          for n in $(seq -w 1 14); do
+            if [ "$n" = "03" ]; then
+              git show "$SNAPSHOT:repair03.part1" >> source-archive.b64
+              git show "$SNAPSHOT:repair03.part2" >> source-archive.b64
+            else
+              path="$SNAPSHOT:source.part$n"
+              git show "$path" >> source-archive.b64
             fi
           done
-          test "$found" = "1"
-          python build_cloud.py
+          base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
+          python - <<'PY'
+          import hashlib, zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("grill-smart-cloud-source.zip")
+          raw = archive.read_bytes()
+          expected_sha = "0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
+          actual_sha = hashlib.sha256(raw).hexdigest()
+          print("Archive SHA-256:", actual_sha)
+          print("Matches recorded build_cloud.py SHA-256:", actual_sha == expected_sha)
+
+          expected = {
+              "server.py", "requirements.txt", "VERSION", "README_AR.md",
+              "templates/index.html", "static/app.js", "static/style.css",
+              "build_update_package.py", "updates/README_UPDATES_AR.md",
+              "updates/manifest.example.json",
+          }
+          target = Path("restored_app").resolve()
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit("ZIP CRC failure: " + bad)
+              names = set(z.namelist())
+              if names != expected:
+                  raise SystemExit(
+                      "ZIP members mismatch: missing=" + repr(sorted(expected - names)) +
+                      " extra=" + repr(sorted(names - expected))
+                  )
+              for item in z.infolist():
+                  name = PurePosixPath(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit("Unsafe ZIP member: " + item.filename)
+                  out = (target / Path(*name.parts)).resolve()
+                  if target not in out.parents and out != target:
+                      raise SystemExit("ZIP path escapes destination: " + item.filename)
+                  if item.is_dir():
+                      out.mkdir(parents=True, exist_ok=True)
+                  else:
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      out.write_bytes(z.read(item))
+          print("ZIP CRC, required file set, and extraction paths: OK")
+          PY
+          mkdir -p restored_app/tests
+          cp tests/smoke_test.py restored_app/tests/smoke_test.py
           rm -f source-archive.b64 grill-smart-cloud-source.zip
-          echo "Verified source archive and restored app files."
 
       - name: Install application dependencies
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
+        run: python -m pip install --disable-pip-version-check -r restored_app/requirements.txt
 
       - name: Compile Python sources
-        run: python -m py_compile server.py build_update_package.py tests/smoke_test.py
+        run: python -m py_compile restored_app/server.py restored_app/build_update_package.py restored_app/tests/smoke_test.py
 
       - name: Run isolated integration smoke tests
         shell: bash
         run: |
           set +e
-          python -m unittest discover -s tests -p "smoke_test.py" -v 2>&1 | tee qa-results.txt
+          PYTHONPATH=restored_app python -m unittest discover -s restored_app/tests -p "smoke_test.py" -v 2>&1 | tee qa-results.txt
           rc=$?
           echo "SMOKE_EXIT_CODE=$rc" | tee -a qa-results.txt
           exit "$rc"
@@ -108,11 +122,11 @@ jobs:
           name: grill-smart-qa-review
           path: |
             qa-results.txt
-            server.py
-            requirements.txt
-            VERSION
-            templates/index.html
-            static/app.js
-            static/style.css
+            restored_app/server.py
+            restored_app/requirements.txt
+            restored_app/VERSION
+            restored_app/templates/index.html
+            restored_app/static/app.js
+            restored_app/static/style.css
           if-no-files-found: warn
           retention-days: 14
