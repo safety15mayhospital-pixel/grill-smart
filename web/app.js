@@ -467,12 +467,41 @@
     }).join("");
   }
   function renderReports() {
-    var today=dailyOrders(),completed=today.filter(function(o){return o.status!=="cancelled";}),cancelled=today.filter(function(o){return o.status==="cancelled";});
-    var gross=completed.reduce(function(sum,o){return sum+Number(o.total);},0),count=completed.length,average=count?gross/count:0;
+    var today=dailyOrders(),sales=today.filter(function(o){return o.status!=="cancelled";});
+    var gross=sales.reduce(function(sum,o){return sum+Number(o.subtotal||0);},0);
+    var discounts=sales.reduce(function(sum,o){return sum+Number(o.discount||0);},0);
+    var returns=state.salesReturns.filter(function(r){return r.dayKey===dayKey();});
+    var returnValue=returns.reduce(function(sum,r){return sum+Number(r.amount||0);},0);
+    var netSales=gross-discounts-returnValue;
+    var cogs=sales.reduce(function(sum,o){return sum+Number(o.cogs||0);},0)-returns.reduce(function(sum,r){return sum+Number(r.cogsReturned||0);},0);
+    cogs=Math.max(0,cogs);
+    var grossProfit=netSales-cogs;
+    var expenses=state.treasuryMovements.filter(function(m){return m.dayKey===dayKey()&&m.type==="expense";}).reduce(function(sum,m){return sum+Number(m.amount||0);},0);
+    var netProfit=grossProfit-expenses;
+    var delivery=sales.filter(function(o){return o.status!=="returned";}).reduce(function(sum,o){return sum+Number(o.deliveryFee||0);},0);
+    var cancelled=today.filter(function(o){return o.status==="cancelled";}).length;
+    var returned=today.filter(function(o){return o.status==="returned";}).length;
+    var inventoryValue=state.inventory.reduce(function(sum,i){return sum+Number(i.stock||0)*Number(i.unitCost||0);},0);
+    var liveSales=sales.filter(function(o){return o.status!=="returned";});
+    var avg=liveSales.length?liveSales.reduce(function(sum,o){return sum+Number(o.total||0);},0)/liveSales.length:0;
     $("reportDate").textContent=new Date().toLocaleDateString("ar-EG",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-    $("reportCards").innerHTML=[["إجمالي المبيعات",money(gross)+" ج","بعد استبعاد الطلبات الملغاة"],["عدد الطلبات",count,"طلب غير ملغي"],["متوسط الطلب",money(average)+" ج","متوسط قيمة الطلب"],["الطلبات الملغاة",cancelled.length,"تظهر بشكل منفصل"]].map(function(i){return '<div class="report-card"><span>'+i[0]+'</span><strong>'+i[1]+'</strong><small>'+i[2]+'</small></div>';}).join("");
+    $("reportCards").innerHTML=[["إجمالي المبيعات",money(gross)+" ج","قبل الخصومات والمرتجعات"],["صافي المبيعات",money(netSales)+" ج","بعد الخصم والمرتجع"],["مجمل الربح",money(grossProfit)+" ج","صافي المبيعات − COGS"],["صافي الربح",money(netProfit)+" ج","بعد المصروفات التشغيلية"],["عدد الطلبات",liveSales.length,"غير ملغي وغير مرتجع"],["متوسط الفاتورة",money(avg)+" ج","متوسط قيمة الطلب"],["قيمة المخزون",money(inventoryValue)+" ج","الرصيد × تكلفة الوحدة"],["رسوم التوصيل",money(delivery)+" ج","تُعرض منفصلة عن صافي المبيعات"]].map(function(x){return '<div class="report-card"><span>'+x[0]+'</span><strong>'+x[1]+'</strong><small>'+x[2]+'</small></div>';}).join("");
+    $("accountingStatement").innerHTML='<h3>قائمة الدخل اليومية</h3><div class="statement-row"><span>إجمالي المبيعات</span><strong>'+money(gross)+' ج</strong></div><div class="statement-row negative"><span>− الخصومات</span><strong>'+money(discounts)+' ج</strong></div><div class="statement-row negative"><span>− المرتجعات</span><strong>'+money(returnValue)+' ج</strong></div><div class="statement-row statement-total"><span>= صافي المبيعات</span><strong>'+money(netSales)+' ج</strong></div><div class="statement-row negative"><span>− تكلفة البضاعة المباعة (COGS)</span><strong>'+money(cogs)+' ج</strong></div><div class="statement-row statement-total"><span>= مجمل الربح</span><strong>'+money(grossProfit)+' ج</strong></div><div class="statement-row negative"><span>− المصروفات التشغيلية</span><strong>'+money(expenses)+' ج</strong></div><div class="statement-row statement-final"><span>= صافي الربح</span><strong>'+money(netProfit)+' ج</strong></div>';
+    $("reportExtra").innerHTML='<div class="report-extra-card"><strong>الطلبات الملغاة</strong><span>'+cancelled+'</span></div><div class="report-extra-card"><strong>الطلبات المرتجعة</strong><span>'+returned+'</span></div><div class="report-extra-card"><strong>إيراد إضافي</strong><span>'+money(state.treasuryMovements.filter(function(m){return m.dayKey===dayKey()&&m.type==="additional_income";}).reduce(function(sum,m){return sum+m.amount;},0))+' ج</span></div><div class="report-extra-card"><strong>مشتريات اليوم (مخزون)</strong><span>'+money(state.purchases.filter(function(p){return p.dayKey===dayKey();}).reduce(function(sum,p){return sum+p.total;},0))+' ج</span><small>لا تُحتسب كمصروف تشغيلي</small></div>';
     $("recentOrdersBody").innerHTML=today.slice(0,7).map(function(o){return '<tr><td>#'+String(o.orderNo).padStart(3,"0")+'</td><td>'+timeText(o.createdAt)+'</td><td>'+money(o.total)+' ج</td><td>'+statusBadge(o.status)+'</td></tr>';}).join("")||'<tr><td colspan="4" class="catalog-empty">لا توجد مبيعات اليوم</td></tr>';
-    $("paymentBreakdown").innerHTML=["cash","card","wallet","other"].map(function(method){var value=completed.filter(function(o){return o.paymentMethod===method;}).reduce(function(sum,o){return sum+Number(o.total);},0);return '<div class="payment-line"><span>'+paymentLabel(method)+'</span><strong>'+money(value)+' ج</strong></div>';}).join("");
+    $("paymentBreakdown").innerHTML=["cash","card","wallet","other"].map(function(method){var value=liveSales.filter(function(o){return o.paymentMethod===method;}).reduce(function(sum,o){return sum+Number(o.total);},0);return '<div class="payment-line"><span>'+paymentLabel(method)+'</span><strong>'+money(value)+' ج</strong></div>';}).join("");
+  }
+  function exportAccountingCsv(){
+    var sales=dailyOrders().filter(function(o){return o.status!=="cancelled";});
+    var gross=sales.reduce(function(sum,o){return sum+Number(o.subtotal||0);},0);
+    var discounts=sales.reduce(function(sum,o){return sum+Number(o.discount||0);},0);
+    var returns=state.salesReturns.filter(function(r){return r.dayKey===dayKey();});
+    var returned=returns.reduce(function(sum,r){return sum+Number(r.amount||0);},0);
+    var cogs=Math.max(0,sales.reduce(function(sum,o){return sum+Number(o.cogs||0);},0)-returns.reduce(function(sum,r){return sum+Number(r.cogsReturned||0);},0));
+    var expenses=state.treasuryMovements.filter(function(m){return m.dayKey===dayKey()&&m.type==="expense";}).reduce(function(sum,m){return sum+Number(m.amount||0);},0);
+    var rows=[["البند","القيمة"],["إجمالي المبيعات",gross],["الخصومات",discounts],["المرتجعات",returned],["صافي المبيعات",gross-discounts-returned],["تكلفة البضاعة المباعة",cogs],["مجمل الربح",gross-discounts-returned-cogs],["المصروفات التشغيلية",expenses],["صافي الربح",gross-discounts-returned-cogs-expenses]];
+    var csv="\uFEFF"+rows.map(function(row){return row.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
+    downloadFile("grill-smart-accounting-"+dayKey()+".csv",csv,"text/csv;charset=utf-8");
   }
   function renderSettings() {
     $("settingRestaurantName").value=state.settings.restaurantName||""; $("settingRestaurantPhone").value=state.settings.restaurantPhone||"";
