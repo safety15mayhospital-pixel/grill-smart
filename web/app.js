@@ -219,7 +219,6 @@
     });
   }
   function restoreSale(order,type,note,ratio){
-    if(!order.stockDeducted)return;
     var factor=ratio==null?1:Math.max(0,Math.min(1,Number(ratio)));
     (order.stockLines||[]).forEach(function(l){
       if(!inv(l.inventoryId))return;
