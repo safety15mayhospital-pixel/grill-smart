@@ -26,7 +26,7 @@ if not exist "%~dp0cloudflared.exe" (
     if errorlevel 1 goto download_failed
 )
 
-powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -Uri '%APP_URL%/api/health' -TimeoutSec 3; if ($r.StatusCode -eq 200 -and $r.Content -match 'app_version') { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -Uri '%APP_URL%/api/health' -TimeoutSec 3; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
 if errorlevel 1 (
     echo.
     echo Starting the local restaurant server...
@@ -34,7 +34,7 @@ if errorlevel 1 (
     echo Waiting for the local server...
     set "SERVER_READY=0"
     for /l %%I in (1,1,40) do (
-        powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -Uri '%APP_URL%/api/health' -TimeoutSec 2; if ($r.StatusCode -eq 200 -and $r.Content -match 'app_version') { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+        powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -Uri '%APP_URL%/api/health' -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
         if not errorlevel 1 set "SERVER_READY=1"
         if "!SERVER_READY!"=="1" goto server_ready
         timeout /t 2 /nobreak >nul
