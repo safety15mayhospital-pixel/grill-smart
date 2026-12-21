@@ -127,7 +127,7 @@
                 <option value="receipt">شراء / استلام</option><option value="production_issue">صرف إنتاج يدوي</option><option value="waste">هالك</option><option value="purchase_return">مرتجع مشتريات</option><option value="adjustment_in">تسوية زيادة</option><option value="adjustment_out">تسوية عجز</option><option value="stocktake">جرد فعلي</option>
               </select></label>
               <label id="movementQtyLabel">الكمية<input id="movementQty" type="number" min="0.001" step="0.001" required></label>
-              <label>ملاحظات<input id="movementNotes" type="text" maxlength="120" placeholder="سبب الحركة / رقم المستند"></label>
+              <label>سبب الهالك / ملاحظات<input id="movementNotes" type="text" maxlength="120" placeholder="تلف، انتهاء صلاحية، سقوط..."></label><label>المسؤول<input id="movementResponsible" type="text" maxlength="60" placeholder="اسم المسؤول عن الحركة"></label>
               <button class="btn btn-primary" type="submit">تسجيل الحركة</button>
             </form>
           </div>
@@ -142,7 +142,7 @@
             </form>
             <div class="table-scroll recipe-cost-table"><table><thead><tr><th>الصنف</th><th>المكونات</th><th>تكلفة الوصفة</th><th>الإجراء</th></tr></thead><tbody id="recipesTableBody"></tbody></table></div>
           </div>
-          <div class="table-card module-table"><div class="card-title-row"><h3>سجل حركات المخزون</h3><button class="btn btn-outline btn-small" id="exportStockCsvBtn">تصدير الحركات CSV</button></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الخامة</th><th>نوع الحركة</th><th>الكمية</th><th>الرصيد بعد الحركة</th><th>المرجع / الملاحظات</th></tr></thead><tbody id="stockMovementsBody"></tbody></table></div></div>
+          <div class="table-card module-table"><div class="card-title-row"><h3>دفعات المخزون والصلاحية</h3><span class="muted-text">تنبيه للدفعات المنتهية أو التي تنتهي خلال 7 أيام</span></div><div class="table-scroll"><table><thead><tr><th>الخامة / المورد</th><th>تاريخ الصلاحية</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody id="expiryBatchesBody"></tbody></table></div></div><div class="table-card module-table"><div class="card-title-row"><h3>سجل حركات المخزون</h3><button class="btn btn-outline btn-small" id="exportStockCsvBtn">تصدير الحركات CSV</button></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الخامة</th><th>نوع الحركة</th><th>الكمية</th><th>الرصيد بعد الحركة</th><th>المرجع / الملاحظات</th></tr></thead><tbody id="stockMovementsBody"></tbody></table></div></div>
         </section>
 
         <section class="view-section" id="view-purchases" data-view-section>
@@ -159,7 +159,7 @@
           <form class="settings-card module-card" id="purchaseForm">
             <h3>تسجيل فاتورة شراء خامات</h3>
             <div class="two-fields"><label>المورد<select id="purchaseSupplier" required></select></label><label>رقم الفاتورة<input id="purchaseInvoiceNo" maxlength="40" placeholder="اختياري"></label></div>
-            <div class="two-fields"><label>نوع السداد<select id="purchasePayment"><option value="cash">نقدي</option><option value="credit">آجل</option></select></label><label>ملاحظات<input id="purchaseNotes" maxlength="120"></label></div>
+            <div class="two-fields"><label>نوع السداد<select id="purchasePayment"><option value="cash">نقدي</option><option value="credit">آجل</option></select></label><label>ملاحظات<input id="purchaseNotes" maxlength="120"></label></div><p class="muted-text">حدد تاريخ الصلاحية لكل دفعة في سطر الشراء، أو اتركه فارغًا للخامات غير المرتبطة بتاريخ صلاحية.</p>
             <div id="purchaseLines"></div>
             <div class="form-actions"><button class="btn btn-outline" type="button" id="addPurchaseLineBtn">＋ إضافة خامة</button><strong id="purchaseTotal">الإجمالي: 0.00 ج</strong><button class="btn btn-primary" type="submit">حفظ فاتورة الشراء</button></div>
           </form>
@@ -172,7 +172,7 @@
           <div class="module-grid">
             <form class="settings-card module-card" id="openShiftForm"><h3>فتح وردية</h3><label>اسم الكاشير<input id="shiftCashier" maxlength="60" placeholder="اسم المسؤول"></label><label>رصيد بداية الدرج (جنيه)<input id="shiftOpeningCash" type="number" min="0" step="0.01" required value="0"></label><button class="btn btn-primary" type="submit">فتح الوردية</button></form>
             <form class="settings-card module-card" id="treasuryForm"><h3>تسجيل حركة خزينة</h3><label>نوع الحركة<select id="treasuryType"><option value="expense">مصروف تشغيلي</option><option value="supplier_payment">سداد مورد</option><option value="additional_income">إيراد إضافي</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option></select></label>
-              <label id="treasurySupplierLabel" class="hidden">المورد<select id="treasurySupplier"></select></label><label>القيمة (جنيه)<input id="treasuryAmount" type="number" min="0.01" step="0.01" required></label><label>البيان<input id="treasuryDescription" maxlength="120" required></label><button class="btn btn-primary" type="submit">تسجيل الحركة</button>
+              <label id="treasurySupplierLabel" class="hidden">المورد<select id="treasurySupplier"></select></label><label>القيمة (جنيه)<input id="treasuryAmount" type="number" min="0.01" step="0.01" required></label><div id="expenseMeta"><label>تصنيف المصروف<select id="expenseCategory"><option>كهرباء</option><option>غاز</option><option>إيجار</option><option>رواتب</option><option>صيانة</option><option>نقل</option><option>نظافة</option><option>مستلزمات</option><option>أخرى</option></select></label><label>المسؤول<input id="expenseResponsible" maxlength="60" placeholder="اسم المسؤول"></label></div><label>البيان<input id="treasuryDescription" maxlength="120" required></label><button class="btn btn-primary" type="submit">تسجيل الحركة</button>
             </form>
           </div>
           <form class="settings-card module-card close-shift-form" id="closeShiftForm"><h3>إقفال الوردية</h3><p>النظام يحسب النقدية المتوقعة بعد إضافة المبيعات النقدية وطرح المصروفات والسحوبات والمدفوعات.</p><div class="two-fields"><label>النقدية الفعلية بالدرج<input id="shiftActualCash" type="number" min="0" step="0.01" required></label><label>ملاحظات الإقفال<input id="shiftCloseNotes" maxlength="120"></label></div><div class="shift-reconcile" id="shiftReconcile"></div><button class="btn btn-danger-outline" type="submit">إقفال الوردية وتسجيل العجز/الزيادة</button></form>
