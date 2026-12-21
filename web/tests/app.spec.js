@@ -170,13 +170,13 @@ test("first-run setup seeds editable starter ingredients and recipes once", asyn
 
 test("partial sales returns restore stock proportionally and allow a final settlement", async ({ page }) => {
   await page.goto("/");
-  // Stub the browser prompt directly so the two return percentages are deterministic in CI.
+  await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
+  await page.reload();
+  // Stub the browser prompt after reload so the two return percentages are deterministic in CI.
   await page.evaluate(() => {
     const returnValues = ["25", "75"];
     window.prompt = () => returnValues.length ? returnValues.shift() : null;
   });
-  await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
-  await page.reload();
   await page.locator("#testModeBtn").click();
   await page.locator('[data-view="pos"]').click();
   await page.locator('[data-add-product="g001"]').click();
