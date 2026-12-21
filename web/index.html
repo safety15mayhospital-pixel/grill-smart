@@ -22,12 +22,16 @@
         <button class="nav-link" data-view="orders"><span class="nav-icon">▤</span> الطلبات <kbd>2</kbd></button>
         <button class="nav-link" data-view="kitchen"><span class="nav-icon">♨</span> شاشة المطبخ <kbd>3</kbd></button>
         <button class="nav-link" data-view="menu"><span class="nav-icon">☷</span> الأصناف والعروض <kbd>4</kbd></button>
+        <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span> المخزون والوصفات</button>
+        <button class="nav-link" data-view="purchases"><span class="nav-icon">🧾</span> الموردون والمشتريات</button>
+        <button class="nav-link" data-view="shifts"><span class="nav-icon">▣</span> الورديات والخزينة</button>
+        <button class="nav-link" data-view="customers"><span class="nav-icon">♙</span> العملاء</button>
         <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> التقارير <kbd>5</kbd></button>
         <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span> الإعدادات <kbd>6</kbd></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <div class="storage-card"><span class="storage-indicator"></span><div><strong>الحفظ على هذا الجهاز</strong><small>حفظ تلقائي داخل المتصفح</small></div></div>
-      <div class="sidebar-bottom"><span class="tiny-flame">🔥</span><span>مشويات سمارت <small>نسخة ويب أولية</small></span><span class="version-tag">WEB 1.0</span></div>
+      <div class="sidebar-bottom"><span class="tiny-flame">🔥</span><span>مشويات سمارت <small>نسخة ويب أولية</small></span><span class="version-tag">WEB 2.0</span></div>
     </aside>
 
     <div class="main-area">
@@ -38,6 +42,7 @@
         </div>
         <div class="topbar-actions">
           <div class="live-clock"><span class="live-dot"></span><span id="liveClock">--:--</span></div>
+          <button class="btn btn-test" id="testModeBtn" type="button">بيانات اختبار</button>
           <button class="btn btn-quiet" id="backupTopBtn" type="button"><span>⇩</span> نسخة احتياطية</button>
           <div class="avatar">م</div>
         </div>
@@ -76,6 +81,7 @@
                   <label>اسم العميل <input id="customerName" type="text" placeholder="اختياري"></label>
                   <label>رقم الهاتف <input id="customerPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></label>
                   <label class="full-field">طريقة الدفع<select id="paymentMethod"><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option></select></label>
+                  <label class="full-field">عنوان التوصيل (اختياري) <input id="customerAddress" type="text" placeholder="عنوان العميل"></label>
                   <label class="full-field">ملاحظات الطلب <input id="orderNotes" type="text" placeholder="مثال: بدون شطة، زيادة طحينة..."></label>
                 </div>
                 <button class="btn btn-primary btn-save-order" id="saveOrderBtn" type="button"><span>✓</span> حفظ الطلب وإصدار الفاتورة</button>
@@ -86,8 +92,8 @@
         </section>
 
         <section class="view-section" id="view-orders" data-view-section>
-          <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button></div>
-          <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
+          <div class="section-heading"><div><p class="eyebrow">متابعة المبيعات</p><h2>سجل الطلبات</h2><p>كل الطلبات مرتبة من الأحدث للأقدم.</p></div><div class="heading-actions"><button class="btn btn-outline" id="exportCsvBtn">⇩ تصدير CSV</button><button class="btn btn-outline" id="exportAccountingCsvBtn">تصدير التقرير المحاسبي</button></div></div>
+          <div class="filter-bar"><label>حالة الطلب <select id="orderStatusFilter"><option value="all">كل الحالات</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option><option value="returned">مرتجع</option></select></label><label>عرض التاريخ <select id="orderDateFilter"><option value="today">طلبات اليوم</option><option value="all">كل التواريخ</option></select></label><span class="filter-result" id="ordersResultCount">0 طلب</span></div>
           <div class="table-card"><div class="table-scroll"><table><thead><tr><th>رقم الطلب</th><th>الوقت</th><th>العميل</th><th>نوع الطلب</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="ordersTableBody"></tbody></table></div><div class="table-empty hidden" id="ordersEmpty">لا توجد طلبات في الفترة المحددة.</div></div>
         </section>
 
@@ -102,9 +108,91 @@
           <div class="table-card"><div class="table-scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>السعر</th><th>سعر العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="menuTableBody"></tbody></table></div><div class="table-empty hidden" id="menuEmpty">لا توجد أصناف. أضف أول صنف للقائمة.</div></div>
         </section>
 
+
+        <section class="view-section" id="view-inventory" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">الخامات وتكلفة المنتج</p><h2>المخزون والوصفات</h2><p>أرصدة الخامات، الحركات، ربط الوصفات وتكلفة كل صنف.</p></div><span class="report-date" id="inventoryValue">قيمة المخزون: 0.00 ج</span></div>
+          <div class="module-grid">
+            <form class="settings-card module-card" id="inventoryForm">
+              <h3 id="inventoryFormTitle">إضافة خامة</h3>
+              <input id="inventoryId" type="hidden">
+              <label>اسم الخامة<input id="inventoryName" required maxlength="70" placeholder="مثال: لحم مفروم"></label>
+              <div class="two-fields"><label>الوحدة<select id="inventoryUnit"><option value="كجم">كجم</option><option value="قطعة">قطعة</option><option value="علبة">علبة</option></select></label><label>الرصيد الحالي<input id="inventoryStock" type="number" min="0" step="0.001" required value="0"></label></div>
+              <div class="two-fields"><label>حد التنبيه<input id="inventoryMin" type="number" min="0" step="0.001" value="0"></label><label>تكلفة الوحدة (جنيه)<input id="inventoryCost" type="number" min="0" step="0.01" required value="0"></label></div>
+              <button class="btn btn-primary" type="submit">حفظ الخامة</button>
+            </form>
+            <form class="settings-card module-card" id="stockMovementForm">
+              <h3>تسجيل حركة مخزون</h3>
+              <label>الخامة<select id="movementInventory" required></select></label>
+              <label>نوع الحركة<select id="movementType">
+                <option value="receipt">شراء / استلام</option><option value="production_issue">صرف إنتاج يدوي</option><option value="waste">هالك</option><option value="purchase_return">مرتجع مشتريات</option><option value="adjustment_in">تسوية زيادة</option><option value="adjustment_out">تسوية عجز</option><option value="stocktake">جرد فعلي</option>
+              </select></label>
+              <label id="movementQtyLabel">الكمية<input id="movementQty" type="number" min="0.001" step="0.001" required></label>
+              <label>ملاحظات<input id="movementNotes" type="text" maxlength="120" placeholder="سبب الحركة / رقم المستند"></label>
+              <button class="btn btn-primary" type="submit">تسجيل الحركة</button>
+            </form>
+          </div>
+          <div class="table-card module-table"><div class="card-title-row"><h3>أرصدة الخامات</h3><span class="muted-text" id="inventoryWarnings"></span></div><div class="table-scroll"><table><thead><tr><th>الخامة</th><th>الوحدة</th><th>الرصيد</th><th>حد التنبيه</th><th>تكلفة الوحدة</th><th>قيمة الرصيد</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="inventoryTableBody"></tbody></table></div><div class="table-empty hidden" id="inventoryEmpty">لا توجد خامات مسجلة بعد.</div></div>
+          <div class="settings-card module-card recipe-card">
+            <div class="section-heading compact-heading"><div><h3>وصفات الأصناف والتكلفة</h3><p>كل كمية هنا تُستهلك من المخزون عند بيع الصنف.</p></div></div>
+            <form id="recipeForm">
+              <label>الصنف<select id="recipeProduct" required></select></label>
+              <div id="recipeLines"></div>
+              <button class="btn btn-outline" type="button" id="addRecipeLineBtn">＋ إضافة مكون</button>
+              <button class="btn btn-primary" type="submit">حفظ الوصفة</button>
+            </form>
+            <div class="table-scroll recipe-cost-table"><table><thead><tr><th>الصنف</th><th>المكونات</th><th>تكلفة الوصفة</th><th>الإجراء</th></tr></thead><tbody id="recipesTableBody"></tbody></table></div>
+          </div>
+          <div class="table-card module-table"><div class="card-title-row"><h3>سجل حركات المخزون</h3><button class="btn btn-outline btn-small" id="exportStockCsvBtn">تصدير الحركات CSV</button></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الخامة</th><th>نوع الحركة</th><th>الكمية</th><th>الرصيد بعد الحركة</th><th>المرجع / الملاحظات</th></tr></thead><tbody id="stockMovementsBody"></tbody></table></div></div>
+        </section>
+
+        <section class="view-section" id="view-purchases" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">التوريد والحسابات الدائنة</p><h2>الموردون والمشتريات</h2><p>فواتير شراء الخامات نقدًا أو آجلًا، ومتابعة أرصدة الموردين.</p></div></div>
+          <div class="module-grid">
+            <form class="settings-card module-card" id="supplierForm"><h3>إضافة مورد</h3><input id="supplierId" type="hidden">
+              <label>اسم المورد<input id="supplierName" required maxlength="70"></label>
+              <label>الهاتف<input id="supplierPhone" type="tel" maxlength="25"></label>
+              <label>العنوان<input id="supplierAddress" type="text" maxlength="120"></label>
+              <button class="btn btn-primary" type="submit">حفظ المورد</button>
+            </form>
+            <div class="settings-card module-card"><h3>قائمة الموردين</h3><div class="table-scroll"><table><thead><tr><th>المورد</th><th>الهاتف</th><th>الرصيد المستحق</th><th>إجراء</th></tr></thead><tbody id="suppliersTableBody"></tbody></table></div></div>
+          </div>
+          <form class="settings-card module-card" id="purchaseForm">
+            <h3>تسجيل فاتورة شراء خامات</h3>
+            <div class="two-fields"><label>المورد<select id="purchaseSupplier" required></select></label><label>رقم الفاتورة<input id="purchaseInvoiceNo" maxlength="40" placeholder="اختياري"></label></div>
+            <div class="two-fields"><label>نوع السداد<select id="purchasePayment"><option value="cash">نقدي</option><option value="credit">آجل</option></select></label><label>ملاحظات<input id="purchaseNotes" maxlength="120"></label></div>
+            <div id="purchaseLines"></div>
+            <div class="form-actions"><button class="btn btn-outline" type="button" id="addPurchaseLineBtn">＋ إضافة خامة</button><strong id="purchaseTotal">الإجمالي: 0.00 ج</strong><button class="btn btn-primary" type="submit">حفظ فاتورة الشراء</button></div>
+          </form>
+          <div class="table-card module-table"><div class="card-title-row"><h3>سجل فواتير الشراء</h3><span class="muted-text">الشراء أصل مخزني وليس مصروفًا تشغيليًا</span></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>المورد</th><th>الإجمالي</th><th>السداد</th><th>تفاصيل</th></tr></thead><tbody id="purchasesTableBody"></tbody></table></div></div>
+        </section>
+
+        <section class="view-section" id="view-shifts" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">إدارة الدرج والتحصيل</p><h2>الورديات والخزينة</h2><p>افتح الوردية قبل البيع، وسجل كل حركة نقدية ثم طابق رصيد الدرج عند الإقفال.</p></div><span id="shiftStatus" class="status-pill status-cancelled">لا توجد وردية مفتوحة</span></div>
+          <div class="report-cards" id="shiftSummary"></div>
+          <div class="module-grid">
+            <form class="settings-card module-card" id="openShiftForm"><h3>فتح وردية</h3><label>اسم الكاشير<input id="shiftCashier" maxlength="60" placeholder="اسم المسؤول"></label><label>رصيد بداية الدرج (جنيه)<input id="shiftOpeningCash" type="number" min="0" step="0.01" required value="0"></label><button class="btn btn-primary" type="submit">فتح الوردية</button></form>
+            <form class="settings-card module-card" id="treasuryForm"><h3>تسجيل حركة خزينة</h3><label>نوع الحركة<select id="treasuryType"><option value="expense">مصروف تشغيلي</option><option value="supplier_payment">سداد مورد</option><option value="additional_income">إيراد إضافي</option><option value="deposit">إيداع</option><option value="withdrawal">سحب</option></select></label>
+              <label id="treasurySupplierLabel" class="hidden">المورد<select id="treasurySupplier"></select></label><label>القيمة (جنيه)<input id="treasuryAmount" type="number" min="0.01" step="0.01" required></label><label>البيان<input id="treasuryDescription" maxlength="120" required></label><button class="btn btn-primary" type="submit">تسجيل الحركة</button>
+            </form>
+          </div>
+          <form class="settings-card module-card close-shift-form" id="closeShiftForm"><h3>إقفال الوردية</h3><p>النظام يحسب النقدية المتوقعة بعد إضافة المبيعات النقدية وطرح المصروفات والسحوبات والمدفوعات.</p><div class="two-fields"><label>النقدية الفعلية بالدرج<input id="shiftActualCash" type="number" min="0" step="0.01" required></label><label>ملاحظات الإقفال<input id="shiftCloseNotes" maxlength="120"></label></div><div class="shift-reconcile" id="shiftReconcile"></div><button class="btn btn-danger-outline" type="submit">إقفال الوردية وتسجيل العجز/الزيادة</button></form>
+          <div class="table-card module-table"><div class="card-title-row"><h3>حركات الخزينة</h3></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>القيمة</th><th>الوردية</th></tr></thead><tbody id="treasuryTableBody"></tbody></table></div></div>
+          <div class="table-card module-table"><div class="card-title-row"><h3>سجل الورديات</h3></div><div class="table-scroll"><table><thead><tr><th>الكاشير</th><th>الفتح</th><th>الإقفال</th><th>بداية الدرج</th><th>المتوقع</th><th>الفعلي</th><th>العجز/الزيادة</th><th>الحالة</th></tr></thead><tbody id="shiftsTableBody"></tbody></table></div></div>
+        </section>
+
+        <section class="view-section" id="view-customers" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">قاعدة بيانات العملاء</p><h2>العملاء</h2><p>ملف موحد لكل عميل مع عناوين متعددة وسجل الفواتير.</p></div></div>
+          <div class="filter-bar"><label>بحث بالاسم أو الهاتف<input id="customerSearch" type="search" placeholder="اكتب اسم العميل أو رقم الهاتف"></label><span class="filter-result" id="customersCount">0 عميل</span></div>
+          <form class="settings-card module-card" id="customerForm"><h3 id="customerFormTitle">إضافة عميل</h3><input id="customerId" type="hidden"><div class="two-fields"><label>اسم العميل<input id="customerEditName" required maxlength="70"></label><label>رقم الهاتف<input id="customerEditPhone" required type="tel" maxlength="25"></label></div><label>عنوان جديد (اختياري)<input id="customerEditAddress" maxlength="160" placeholder="يمكن إضافة عناوين أخرى لاحقًا"></label><button class="btn btn-primary" type="submit">حفظ بيانات العميل</button></form>
+          <div class="table-card module-table"><div class="table-scroll"><table><thead><tr><th>العميل</th><th>الهاتف</th><th>العناوين</th><th>عدد الفواتير</th><th>إجمالي التعاملات</th><th>إجراء</th></tr></thead><tbody id="customersTableBody"></tbody></table></div></div>
+          <div class="settings-card module-card"><h3>سجل فواتير العميل المحدد</h3><div id="customerInvoices">اختر عميلًا لعرض فواتيره وعناوينه.</div></div>
+        </section>
+
         <section class="view-section" id="view-reports" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">ملخص الأداء</p><h2>تقارير المطعم</h2><p>ملخص يومي للمبيعات والطلبات المسجلة على هذا الجهاز.</p></div><span class="report-date" id="reportDate"></span></div>
           <div class="report-cards" id="reportCards"></div>
+          <div class="accounting-statement" id="accountingStatement"></div>
+          <div class="report-extra-grid" id="reportExtra"></div>
           <div class="report-layout"><div class="table-card report-table-card"><div class="card-title-row"><h3>آخر الطلبات</h3><button class="text-button" data-go-view="orders">عرض الكل</button></div><div class="table-scroll"><table><thead><tr><th>الطلب</th><th>الوقت</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody id="recentOrdersBody"></tbody></table></div></div><div class="payment-card"><h3>طرق الدفع اليوم</h3><div id="paymentBreakdown"></div></div></div>
         </section>
 
@@ -124,6 +212,8 @@
               <h3>البيانات والنسخ الاحتياطي</h3><p>احتفظ بنسخة من بياناتك خارج المتصفح بشكل دوري.</p>
               <div class="backup-action"><div><strong>تنزيل نسخة احتياطية</strong><small>الأصناف والطلبات والإعدادات في ملف JSON.</small></div><button class="btn btn-outline" id="backupBtn">تنزيل النسخة</button></div>
               <div class="backup-action"><div><strong>استعادة نسخة</strong><small>استبدال بيانات هذا المتصفح بملف نسخة احتياطية.</small></div><button class="btn btn-outline" id="restoreBtn">اختيار ملف</button></div>
+              <div class="backup-action test-data-action"><div><strong>بيانات اختبار منفصلة</strong><small>تجربة وظائف البرنامج في مساحة منفصلة تمامًا عن بيانات البيع الفعلية.</small></div><button class="btn btn-test" id="testDataSettingsBtn">الدخول لبيانات الاختبار</button></div>
+              <div class="backup-action test-data-action"><div><strong>مسح بيانات الاختبار فقط</strong><small>لا يمسح الأصناف أو الطلبات الحقيقية.</small></div><button class="btn btn-danger-outline" id="clearTestDataBtn">مسح بيانات الاختبار</button></div>
               <input type="file" id="restoreFile" accept="application/json,.json" hidden>
               <div class="privacy-note"><strong>مهم:</strong> هذه النسخة تحفظ البيانات محليًا في المتصفح على هذا الجهاز. مسح بيانات المتصفح أو استخدام جهاز آخر لا ينقل الطلبات تلقائيًا. لا تستخدمها كقاعدة مشتركة بين عدة أجهزة بعد.</div>
               <div class="backup-action danger-action"><div><strong>إعادة بيانات البداية</strong><small>يمسح بيانات هذا المتصفح ويرجع قائمة الأصناف التجريبية.</small></div><button class="btn btn-danger-outline" id="resetDataBtn">إعادة الضبط</button></div>

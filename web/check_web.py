@@ -38,7 +38,7 @@ missing_assets = sorted({name for name in parser.local_assets if name and not (R
 if missing_assets:
     raise SystemExit("Missing local web assets: " + ", ".join(missing_assets))
 
-required_views = {"view-pos", "view-orders", "view-kitchen", "view-menu", "view-reports", "view-settings"}
+required_views = {"view-pos", "view-orders", "view-kitchen", "view-menu", "view-reports", "view-settings", "view-inventory", "view-purchases", "view-shifts", "view-customers"}
 found_views = set(re.findall(r'id="(view-[a-z]+)"\s+data-view-section', page))
 if required_views != found_views:
     raise SystemExit("Missing or unexpected navigation sections: " + repr(sorted(required_views ^ found_views)))
@@ -52,6 +52,11 @@ print("JavaScript DOM references: OK (" + str(len(used_ids)) + ")")
 print("Local assets: OK (" + str(len(set(parser.local_assets))) + ")")
 print("Navigation views: OK (" + str(len(required_views)) + ")")
 print("PWA manifest: OK")
+
+for required in ("inventoryForm", "stockMovementForm", "recipeForm", "purchaseForm", "supplierForm", "openShiftForm", "treasuryForm", "closeShiftForm", "customerForm", "accountingStatement", "testDataSettingsBtn", "clearTestDataBtn"):
+    if required not in parser.ids:
+        raise SystemExit("Missing new-module control: " + required)
+print("Inventory, purchasing, shift, customer, accounting and test controls: OK")
 
 service_worker = (ROOT / "sw.js").read_text(encoding="utf-8")
 for asset in ("index.html", "styles.css", "app.js", "manifest.webmanifest"):

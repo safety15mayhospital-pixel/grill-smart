@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "web/**"
+      - "feat/**"
     paths:
       - "web/**"
       - ".github/workflows/check-grill-smart-web.yml"
@@ -36,3 +37,11 @@ jobs:
         run: python web/check_web.py
       - name: Check JavaScript syntax
         run: node --check web/app.js
+      - name: Create temporary npm workspace
+        run: npm init -y
+      - name: Install browser test runner
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser acceptance tests
+        run: npx playwright test --config=web/playwright.config.js
