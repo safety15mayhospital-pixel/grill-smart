@@ -2,7 +2,6 @@ from html.parser import HTMLParser
 from pathlib import Path
 import json
 import re
-import sys
 
 ROOT = Path(__file__).resolve().parent
 
@@ -53,3 +52,9 @@ print("JavaScript DOM references: OK (" + str(len(used_ids)) + ")")
 print("Local assets: OK (" + str(len(set(parser.local_assets))) + ")")
 print("Navigation views: OK (" + str(len(required_views)) + ")")
 print("PWA manifest: OK")
+
+service_worker = (ROOT / "sw.js").read_text(encoding="utf-8")
+for asset in ("index.html", "styles.css", "app.js", "manifest.webmanifest"):
+    if asset not in service_worker:
+        raise SystemExit("Service worker does not cache required asset: " + asset)
+print("Offline cache list: OK")
