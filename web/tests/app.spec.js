@@ -84,9 +84,11 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await page.locator("#treasuryDescription").fill("سداد تجريبي");
   await page.locator("#treasuryForm button[type=submit]").click();
   await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("390.00");
+  await page.locator('[data-view="purchases"]').click();
   page.once("dialog", dialog => dialog.accept("0.5"));
   await page.locator("#purchasesTableBody [data-return-purchase]").click();
   await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("290.00");
+  await page.locator('[data-view="shifts"]').click();
   await page.locator("#treasuryType").selectOption("expense");
   await page.locator("#treasuryAmount").fill("5");
   await page.locator("#treasuryDescription").fill("مصروف تجربة");
