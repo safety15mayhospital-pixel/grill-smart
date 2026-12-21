@@ -8,7 +8,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   page.on("pageerror", error => pageErrors.push(error.message));
-  page.on("dialog", dialog => dialog.accept());
+  page.on("dialog", dialog => { if (dialog.type() === "prompt") dialog.accept("100"); else dialog.accept(); });
 
   await page.goto("/");
   await expect(page.locator("#pageTitle")).toHaveText("الكاشير");
@@ -185,6 +185,10 @@ test("partial sales returns restore stock proportionally and allow a final settl
   await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
   await expect(page.locator("#ordersTableBody")).toContainText("تم التسليم");
+  await page.locator('[data-view="inventory"]').click();
+  const beefAfterPartial = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
+  await expect(beefAfterPartial.locator("td").nth(2)).toHaveText("19.812");
+  await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
   await expect(page.locator("#ordersTableBody")).toContainText("مرتجع");
   await page.locator('[data-view="inventory"]').click();
