@@ -21,6 +21,7 @@
         <button class="nav-link active" data-view="pos"><span class="nav-icon">▦</span> الكاشير <kbd>1</kbd></button>
         <button class="nav-link" data-view="orders"><span class="nav-icon">▤</span> الطلبات <kbd>2</kbd></button>
         <button class="nav-link" data-view="kitchen"><span class="nav-icon">♨</span> شاشة المطبخ <kbd>3</kbd></button>
+        <button class="nav-link" data-view="prep"><span class="nav-icon">🍢</span> صفحة التحضير</button>
         <button class="nav-link" data-view="menu"><span class="nav-icon">☷</span> الأصناف والعروض <kbd>4</kbd></button>
         <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span> المخزون والوصفات</button>
         <button class="nav-link" data-view="purchases"><span class="nav-icon">🧾</span> الموردون والمشتريات</button>
@@ -100,6 +101,13 @@
         <section class="view-section" id="view-kitchen" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">متابعة التحضير</p><h2>شاشة المطبخ</h2><p>تابع أرقام الأدوار وحالة كل طلب بدون الرجوع للكاشير.</p></div><span class="kitchen-live"><span class="live-dot"></span> متابعة مباشرة على نفس المتصفح</span></div>
           <div class="kitchen-board" id="kitchenBoard"></div>
+        </section>
+
+        <section class="view-section" id="view-prep" data-view-section>
+          <div class="section-heading"><div><p class="eyebrow">إدارة التحضير والتكلفة</p><h2>صفحة التحضير</h2><p>شاشة مستقلة عن الكاشير تعرض مكونات كل طلب وكميات التحضير وتكلفة الوجبة وسعر البيع والربح المتوقع.</p></div><span class="kitchen-live"><span class="live-dot"></span> تتحدث مع الطلبات المحفوظة</span></div>
+          <div class="prep-summary" id="prepSummary"></div>
+          <div class="prep-orders" id="prepOrders"></div>
+          <div class="table-card module-table prep-pricing"><div class="card-title-row"><h3>تكلفة الأصناف وأسعار البيع</h3><span class="muted-text">التكلفة محسوبة من الوصفات وتكلفة وحدة كل خامة</span></div><div class="table-scroll"><table><thead><tr><th>الصنف</th><th>تكلفة الوجبة</th><th>سعر البيع</th><th>الربح قبل المصروفات</th><th>هامش الربح</th><th>حالة التكلفة</th></tr></thead><tbody id="prepPricingBody"></tbody></table></div></div>
         </section>
 
         <section class="view-section" id="view-menu" data-view-section>
