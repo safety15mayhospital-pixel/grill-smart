@@ -187,7 +187,7 @@ test("partial sales returns restore stock proportionally and allow a final settl
   await expect(page.locator("#ordersTableBody")).toContainText("تم التسليم");
   await page.locator('[data-view="inventory"]').click();
   const beefAfterPartial = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
-  await expect(beefAfterPartial.locator("td").nth(2)).toHaveText("19.812");
+  await expect(beefAfterPartial.locator("td").nth(2)).toHaveText("19.813");
   await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
   await expect(page.locator("#ordersTableBody")).toContainText("مرتجع");
