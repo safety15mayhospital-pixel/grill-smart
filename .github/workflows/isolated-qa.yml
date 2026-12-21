@@ -64,7 +64,7 @@ jobs:
                       print("MEMBER_OK=", member.filename, "read=", total_read)
                   except Exception as exc:
                       print("MEMBER_ERROR=", member.filename, type(exc).__name__, str(exc))
-              info = z.getinfo("server.py")
+              info = z.getinfo("static/style.css")
               off = info.header_offset
               sig, = struct.unpack_from("<I", raw, off)
               if sig != 0x04034b50:
@@ -87,10 +87,10 @@ jobs:
                       break
                   pos += len(piece)
               else:
-                  print("server.py compressed stream passed decompression.")
+                  print("static/style.css compressed stream passed decompression.")
                   try:
                       dec.flush()
-                      print("server.py decompression stream complete.")
+                      print("static/style.css decompression stream complete.")
                   except zlib.error as e:
                       print("DEFLATE_FLUSH_ERROR=", repr(str(e)))
               try:
