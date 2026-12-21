@@ -310,3 +310,20 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
   expect(managedCaches).toEqual(["grill-smart-web-20261222-06"]);
   expect(consoleErrors).toEqual([]);
 });
+
+
+test("POS layout remains usable on a narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const layout = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    cardHeight: document.querySelector(".product-card")?.getBoundingClientRect().height || 0,
+    saveHeight: document.querySelector("#saveOrderBtn")?.getBoundingClientRect().height || 0
+  }));
+  expect(layout.document).toBeLessThanOrEqual(layout.viewport + 1);
+  expect(layout.cardHeight).toBeGreaterThanOrEqual(170);
+  expect(layout.saveHeight).toBeGreaterThanOrEqual(48);
+  await page.locator("#mobileMenuBtn").click();
+  await expect(page.locator("#sidebar")).toHaveClass(/open/);
+});
