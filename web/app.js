@@ -140,7 +140,7 @@
   // Extended POS modules: inventory, recipes, purchases, suppliers, shifts, customers, returns.
   function uid(prefix){return prefix+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);}
   function shiftOpen(){return state.shifts.find(function(x){return !x.closedAt;})||null;}
-  function phoneKey(v){return String(v||"").replace(/\D/g,"").replace(/^0020/,"20");}
+  function phoneKey(v){var k=String(v||"").replace(/\D/g,"");if(k.indexOf("0020")===0)k=k.slice(2);if(k.indexOf("20")===0&&k.length===12)k="0"+k.slice(2);return k;}
   function inv(id){return state.inventory.find(function(x){return x.id===id;});}
   function recipeFor(id){return state.recipes.find(function(x){return x.productId===id;});}
   function recipeCost(r){return (r?r.lines:[]).reduce(function(s,l){var x=inv(l.inventoryId);return s+(x?Number(x.unitCost)*Number(l.qty):0);},0);}
