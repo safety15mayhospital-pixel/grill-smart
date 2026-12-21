@@ -525,6 +525,7 @@
     $("ordersResultCount").textContent=filtered.length+" طلب";$("ordersEmpty").classList.toggle("hidden",filtered.length>0);
     $("ordersTableBody").innerHTML=filtered.map(function(o){
       var actions='<button class="mini-btn" data-view-receipt="'+escapeHtml(o.id)+'">فاتورة</button>';
+      if(o.status==="ready")actions+='<button class="mini-btn" data-whatsapp-order="'+escapeHtml(o.id)+'">واتساب</button>';
       if(o.status==="new")actions+='<button class="mini-btn danger" data-cancel-order="'+escapeHtml(o.id)+'">إلغاء</button>';
       else if(o.status==="delivered")actions+='<button class="mini-btn danger" data-return-order="'+escapeHtml(o.id)+'">مرتجع</button>';
       else if(o.status==="preparing"||o.status==="ready")actions+='<button class="mini-btn" data-next-status="'+escapeHtml(o.id)+'">تحديث</button>';
@@ -543,7 +544,7 @@
       var list=state.orders.filter(function(o){return o.status===col.status;});
       var cards=list.map(function(o){
         var lines=o.items.map(function(i){return '<li><strong>'+i.qty+' ×</strong> '+escapeHtml(i.name)+'</li>';}).join("");
-        return '<article class="kitchen-order"><div class="kitchen-order-head"><strong>دور #'+String(o.orderNo).padStart(3,"0")+'</strong><time>'+timeText(o.createdAt)+'</time></div><span class="kitchen-order-type">'+orderTypeLabel(o.orderType)+(o.customerName?" · "+escapeHtml(o.customerName):"")+'</span><ul>'+lines+'</ul>'+(o.notes?'<p class="kitchen-note">'+escapeHtml(o.notes)+'</p>':'')+'<button class="btn btn-primary" data-kitchen-next="'+escapeHtml(o.id)+'">'+col.button+'</button></article>';
+        return '<article class="kitchen-order"><div class="kitchen-order-head"><strong>دور #'+String(o.orderNo).padStart(3,"0")+'</strong><time>'+timeText(o.createdAt)+'</time></div><span class="kitchen-order-type">'+orderTypeLabel(o.orderType)+(o.customerName?" · "+escapeHtml(o.customerName):"")+'</span><ul>'+lines+'</ul>'+(o.notes?'<p class="kitchen-note">'+escapeHtml(o.notes)+'</p>':'')+(o.status==="ready"?'<button class="btn btn-whatsapp" data-whatsapp-order="'+escapeHtml(o.id)+'">إبلاغ العميل واتساب</button>':'')+'<button class="btn btn-primary" data-kitchen-next="'+escapeHtml(o.id)+'">'+col.button+'</button></article>';
       }).join("");
       return '<div class="kitchen-column"><h3>'+col.title+'<span>'+list.length+'</span></h3>'+(cards||'<div class="kitchen-empty">لا توجد طلبات هنا حاليًا</div>')+'</div>';
     }).join("");
@@ -610,16 +611,32 @@
     var order=state.orders.find(function(o){return o.id===id;}); if(!order)return;
     currentReceiptId=id; renderReceipt(order); $("receiptModal").classList.remove("hidden");
   }
+  function whatsappPhone(value) {
+    var phone=String(value||"").replace(/\D/g,"");
+    if(phone.indexOf("0020")===0)phone=phone.slice(2);
+    if(phone.indexOf("01")===0&&phone.length===11)phone="20"+phone.slice(1);
+    else if(phone.indexOf("1")===0&&phone.length===10)phone="20"+phone;
+    return phone.length>=10&&phone.length<=15?phone:"";
+  }
+  function openWhatsApp(order,message) {
+    if(!order)return;
+    var phone=whatsappPhone(order.customerPhone);
+    var url="https://web.whatsapp.com/send"+(phone?"?phone="+encodeURIComponent(phone)+"&":"?")+"text="+encodeURIComponent(message);
+    var popup=window.open(url,"_blank","noopener,noreferrer");
+    if(!popup)showToast("اسمح بفتح النوافذ المنبثقة لفتح واتساب.",true);
+    else if(!phone)showToast("اختر محادثة العميل داخل واتساب؛ لا يوجد رقم صالح محفوظ للطلب.");
+  }
   function receiptMessage(order) {
     var lines=["فاتورة "+(state.settings.restaurantName||"مشويات سمارت"),"رقم الدور: "+String(order.orderNo).padStart(3,"0"),"التاريخ: "+dateText(order.createdAt)+" "+timeText(order.createdAt),"--------------------"];
     order.items.forEach(function(i){lines.push(i.qty+" × "+i.name+" = "+money(i.qty*i.unitPrice)+" جنيه");});
     lines.push("--------------------"); lines.push("الإجمالي: "+money(order.total)+" جنيه"); lines.push("شكرًا لزيارتكم"); return lines.join("\n");
   }
+  function readyMessage(order) {
+    return ["أهلاً "+(order.customerName||"بك")+" 🌟","طلبك من "+(state.settings.restaurantName||"مشويات سمارت")+" أصبح جاهزًا للاستلام.","رقم الدور: "+String(order.orderNo).padStart(3,"0"),"الإجمالي: "+money(order.total)+" جنيه","نتشرف بخدمتك ❤️"].join("\n");
+  }
   function shareReceipt() {
     var order=state.orders.find(function(o){return o.id===currentReceiptId;}); if(!order)return;
-    var phone=(order.customerPhone||"").replace(/[^0-9]/g,""); if(phone.indexOf("01")===0)phone="2"+phone;
-    var url="https://web.whatsapp.com/send"+(phone?"?phone="+encodeURIComponent(phone)+"&":"?")+"text="+encodeURIComponent(receiptMessage(order));
-    window.open(url,"_blank","noopener,noreferrer");
+    openWhatsApp(order,receiptMessage(order));
   }
 
   function openProductModal(product) {
@@ -706,6 +723,7 @@
     var type=event.target.closest("[data-order-type]"); if(type){setOrderType(type.getAttribute("data-order-type"));return;}
     var next=event.target.closest("[data-next-status]"); if(next){updateOrderStatus(next.getAttribute("data-next-status"));return;}
     var kitchen=event.target.closest("[data-kitchen-next]"); if(kitchen){updateOrderStatus(kitchen.getAttribute("data-kitchen-next"));return;}
+    var whatsapp=event.target.closest("[data-whatsapp-order]"); if(whatsapp){var order=state.orders.find(function(o){return o.id===whatsapp.getAttribute("data-whatsapp-order");});if(order)openWhatsApp(order,readyMessage(order));return;}
     var cancel=event.target.closest("[data-cancel-order]"); if(cancel){cancelOrder(cancel.getAttribute("data-cancel-order"));return;}
     var returned=event.target.closest("[data-return-order]"); if(returned){returnOrder(returned.getAttribute("data-return-order"));return;}
     var editInv=event.target.closest("[data-edit-inventory]"); if(editInv){var x=inv(editInv.getAttribute("data-edit-inventory"));if(x){$("inventoryId").value=x.id;$("inventoryName").value=x.name;$("inventoryUnit").value=x.unit;$("inventoryStock").value=x.stock;$("inventoryMin").value=x.minStock;$("inventoryCost").value=x.unitCost;$("inventoryFormTitle").textContent="تعديل خامة";}return;}
