@@ -10,11 +10,11 @@ permissions:
   contents: read
 
 jobs:
-  isolated-smoke:
+  source-diagnostic:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - name: Checkout QA branch and history
+      - name: Checkout full history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Recover and structurally validate application source
+      - name: Reconstruct and locate corrupted source byte
         shell: bash
         run: |
           set -euo pipefail
@@ -40,93 +40,68 @@ jobs:
             fi
           done
           base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
-          python - <<'PY'
-          import hashlib, zipfile
-          from pathlib import Path, PurePosixPath
+          python - <<'PY' | tee qa-source-diagnostic.txt
+          import hashlib, struct, zipfile, zlib
+          from pathlib import Path
 
-          archive = Path("grill-smart-cloud-source.zip")
-          raw = archive.read_bytes()
-          expected_sha = "0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
-          actual_sha = hashlib.sha256(raw).hexdigest()
-          print("Archive SHA-256:", actual_sha)
-          print("Matches recorded build_cloud.py SHA-256:", actual_sha == expected_sha)
-
-          expected = {
-              "server.py", "requirements.txt", "VERSION", "README_AR.md",
-              "templates/index.html", "static/app.js", "static/style.css",
-              "build_update_package.py", "updates/README_UPDATES_AR.md",
-              "updates/manifest.example.json",
-          }
-          target = Path("restored_app").resolve()
-          with zipfile.ZipFile(archive) as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit("ZIP CRC failure: " + bad)
-              names = set(z.namelist())
-              if names != expected:
-                  raise SystemExit(
-                      "ZIP members mismatch: missing=" + repr(sorted(expected - names)) +
-                      " extra=" + repr(sorted(names - expected))
-                  )
-              for item in z.infolist():
-                  name = PurePosixPath(item.filename)
-                  if name.is_absolute() or ".." in name.parts:
-                      raise SystemExit("Unsafe ZIP member: " + item.filename)
-                  out = (target / Path(*name.parts)).resolve()
-                  if target not in out.parents and out != target:
-                      raise SystemExit("ZIP path escapes destination: " + item.filename)
-                  if item.is_dir():
-                      out.mkdir(parents=True, exist_ok=True)
-                  else:
-                      out.parent.mkdir(parents=True, exist_ok=True)
-                      out.write_bytes(z.read(item))
-          print("ZIP CRC, required file set, and extraction paths: OK")
+          raw = Path("grill-smart-cloud-source.zip").read_bytes()
+          print("archive_bytes=", len(raw))
+          print("archive_sha256=", hashlib.sha256(raw).hexdigest())
+          print("base64_chars=", len(Path("source-archive.b64").read_text()))
+          print("chunk_lengths=", [len(Path(f"source.part{i:02d}").read_text()) if Path(f"source.part{i:02d}").exists() else "git-history" for i in range(1,15)])
+          with zipfile.ZipFile("grill-smart-cloud-source.zip") as z:
+              for info in z.infolist():
+                  print("member=", info.filename, "compressed=", info.compress_size, "size=", info.file_size, "offset=", info.header_offset)
+              info = z.getinfo("server.py")
+              off = info.header_offset
+              sig, = struct.unpack_from("<I", raw, off)
+              if sig != 0x04034b50:
+                  raise SystemExit("Bad local ZIP header signature")
+              name_len, extra_len = struct.unpack_from("<HH", raw, off + 26)
+              data_off = off + 30 + name_len + extra_len
+              dec = zlib.decompressobj(-15)
+              pos = 0
+              while pos < info.compress_size:
+                  piece = raw[data_off + pos:data_off + min(pos + 64, info.compress_size)]
+                  try:
+                      dec.decompress(piece)
+                  except zlib.error as e:
+                      global_off = data_off + pos
+                      b64_pos = global_off * 4 // 3
+                      chunk = b64_pos // 5000 + 1
+                      print("DEFLATE_ERROR=", repr(str(e)))
+                      print("compressed_offset=", pos, "archive_offset=", global_off)
+                      print("approx_base64_char_offset=", b64_pos, "source_chunk=", chunk)
+                      break
+                  pos += len(piece)
+              else:
+                  print("server.py compressed stream passed decompression.")
+                  try:
+                      dec.flush()
+                      print("server.py decompression stream complete.")
+                  except zlib.error as e:
+                      print("DEFLATE_FLUSH_ERROR=", repr(str(e)))
+              try:
+                  bad = z.testzip()
+                  print("ZIP_TESTZIP=", bad or "OK")
+              except Exception as e:
+                  print("ZIP_TESTZIP_EXCEPTION=", type(e).__name__, str(e))
           PY
-          mkdir -p restored_app/tests
-          cp tests/smoke_test.py restored_app/tests/smoke_test.py
-          rm -f source-archive.b64 grill-smart-cloud-source.zip
 
-      - name: Install application dependencies
-        run: python -m pip install --disable-pip-version-check -r restored_app/requirements.txt
-
-      - name: Compile Python sources
-        run: python -m py_compile restored_app/server.py restored_app/build_update_package.py restored_app/tests/smoke_test.py
-
-      - name: Run isolated integration smoke tests
-        shell: bash
-        run: |
-          set +e
-          PYTHONPATH=restored_app python -m unittest discover -s restored_app/tests -p "smoke_test.py" -v 2>&1 | tee qa-results.txt
-          rc=$?
-          echo "SMOKE_EXIT_CODE=$rc" | tee -a qa-results.txt
-          exit "$rc"
-
-      - name: Publish test summary
+      - name: Publish diagnostic summary
         if: always()
-        shell: bash
         run: |
-          echo "Grill Smart isolated QA" >> "$GITHUB_STEP_SUMMARY"
-          echo "Branch: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
-          echo "Runner uses temporary SQLite created by smoke_test.py." >> "$GITHUB_STEP_SUMMARY"
-          echo "Original restaurant database is not present in this workflow." >> "$GITHUB_STEP_SUMMARY"
-          if [ -f qa-results.txt ]; then
-            tail -n 80 qa-results.txt >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Smoke test did not start; inspect source restore/dependency steps." >> "$GITHUB_STEP_SUMMARY"
+          echo "Grill Smart source recovery diagnostics" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f qa-source-diagnostic.txt ]; then
+            cat qa-source-diagnostic.txt >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload QA logs and reviewed source
+      - name: Upload source recovery diagnostic
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: grill-smart-qa-review
+          name: grill-smart-source-diagnostic
           path: |
-            qa-results.txt
-            restored_app/server.py
-            restored_app/requirements.txt
-            restored_app/VERSION
-            restored_app/templates/index.html
-            restored_app/static/app.js
-            restored_app/static/style.css
-          if-no-files-found: warn
-          retention-days: 14
+            qa-source-diagnostic.txt
+            source-archive.b64
+          retention-days: 7
