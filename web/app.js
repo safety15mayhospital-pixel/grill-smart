@@ -136,6 +136,280 @@
     renderCart();
   }
 
+  // Extended POS modules: inventory, recipes, purchases, suppliers, shifts, customers, returns.
+  function uid(prefix){return prefix+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);}
+  function shiftOpen(){return state.shifts.find(function(x){return !x.closedAt;})||null;}
+  function phoneKey(v){return String(v||"").replace(/\D/g,"").replace(/^0020/,"20");}
+  function inv(id){return state.inventory.find(function(x){return x.id===id;});}
+  function recipeFor(id){return state.recipes.find(function(x){return x.productId===id;});}
+  function recipeCost(r){return (r?r.lines:[]).reduce(function(s,l){var x=inv(l.inventoryId);return s+(x?Number(x.unitCost)*Number(l.qty):0);},0);}
+  function stockLabel(t){return ({opening:"رصيد افتتاحي",receipt:"شراء / استلام",production:"صرف إنتاج",waste:"هالك",purchase_return:"مرتجع مشتريات",adjust_in:"تسوية زيادة",adjust_out:"تسوية عجز",stocktake:"جرد فعلي",sale:"خصم بيع تلقائي",cancel_return:"عكس إلغاء",sales_return:"مرتجع بيع"})[t]||t;}
+  function treasuryLabel(t){return ({sale_cash:"مبيعات نقدية",expense:"مصروف تشغيلي",supplier_payment:"سداد مورد",additional_income:"إيراد إضافي",deposit:"إيداع",withdrawal:"سحب",purchase_payment:"شراء خامات نقدًا",sale_cancel:"عكس بيع ملغي",sale_refund:"رد مبيعات"})[t]||t;}
+  function stockMove(id,type,delta,ref,note,cost){
+    var x=inv(id),d=Number(delta);if(!x)throw new Error("الخامة غير موجودة.");
+    if(!Number.isFinite(d)||Math.abs(d)<0.0000001)return;
+    if(Number(x.stock)+d < -0.000001)throw new Error("الرصيد غير كافٍ للخامة: "+x.name);
+    x.stock=Math.max(0,Number(x.stock)+d);
+    state.stockMovements.unshift({id:uid("sm"),inventoryId:id,itemName:x.name,type:type,qtyDelta:d,balanceAfter:x.stock,unitCost:cost==null?x.unitCost:Number(cost),reference:ref||"",notes:note||"",createdAt:new Date().toISOString(),dayKey:dayKey()});
+  }
+  function saleStockPlan(items){
+    var need={},lines=[],cogs=0;
+    items.forEach(function(saleLine){
+      var recipe=recipeFor(saleLine.id);if(!recipe)return;
+      (recipe.lines||[]).forEach(function(component){
+        var x=inv(component.inventoryId);if(!x)throw new Error("مكوّن غير موجود في المخزون ضمن وصفة "+saleLine.name);
+        var qty=Number(component.qty)*Number(saleLine.qty);
+        if(qty<=0||!Number.isFinite(qty))throw new Error("كمية وصفة غير صحيحة.");
+        if(!need[x.id])need[x.id]={item:x,qty:0};
+        need[x.id].qty+=qty;
+      });
+    });
+    Object.keys(need).forEach(function(id){
+      var n=need[id];if(n.item.stock+0.000001<n.qty)throw new Error("رصيد "+n.item.name+" غير كافٍ. المتاح "+n.item.stock+" والمطلوب "+n.qty);
+      lines.push({inventoryId:id,itemName:n.item.name,qty:n.qty,unitCost:Number(n.item.unitCost||0)});
+      cogs+=n.qty*Number(n.item.unitCost||0);
+    });
+    return {cogs:cogs,stockLines:lines};
+  }
+  function consumeSale(order){
+    (order.stockLines||[]).forEach(function(l){stockMove(l.inventoryId,"sale",-l.qty,order.id,"خصم تلقائي للطلب "+order.orderNo,l.unitCost);});
+  }
+  function restoreSale(order,type,note){
+    if(!order.stockDeducted)return;
+    (order.stockLines||[]).forEach(function(l){if(inv(l.inventoryId))stockMove(l.inventoryId,type,l.qty,order.id,note||"إعادة خامات الطلب "+order.orderNo,l.unitCost);});
+    order.stockDeducted=false;
+  }
+  function cashMovement(type,amount,description,extra){
+    var shift=shiftOpen();if(!shift)throw new Error("يجب فتح وردية قبل تسجيل حركة الخزينة.");
+    var v=Number(amount);if(!Number.isFinite(v)||v<=0)throw new Error("المبلغ يجب أن يكون أكبر من صفر.");
+    var incoming=["sale_cash","additional_income","deposit"].indexOf(type)>=0;
+    var data=extra||{};
+    var m={id:uid("tm"),type:type,amount:v,signedAmount:incoming?v:-v,description:description||treasuryLabel(type),shiftId:shift.id,supplierId:data.supplierId||null,reference:data.reference||null,paymentChannel:"cash",createdAt:new Date().toISOString(),dayKey:dayKey()};
+    state.treasuryMovements.unshift(m);return m;
+  }
+  function shiftExpected(shift){
+    if(!shift)return 0;
+    return Number(shift.openingCash||0)+state.treasuryMovements.filter(function(m){return m.shiftId===shift.id;}).reduce(function(s,m){return s+Number(m.signedAmount||0);},0);
+  }
+  function ensureCustomer(order){
+    var key=phoneKey(order.customerPhone);if(!key)return null;
+    var c=state.customers.find(function(x){return phoneKey(x.phone)===key;});
+    if(!c){c={id:uid("cus"),name:order.customerName||"عميل",phone:order.customerPhone,addresses:[],createdAt:new Date().toISOString()};state.customers.push(c);}
+    if(order.customerName)c.name=order.customerName;
+    c.addresses=Array.isArray(c.addresses)?c.addresses:[];
+    if(order.customerAddress&&c.addresses.indexOf(order.customerAddress)<0)c.addresses.push(order.customerAddress);
+    order.customerId=c.id;return c;
+  }
+  function testDataSeed(){
+    var d=freshState();
+    d.inventory=[{id:"test-beef",name:"لحم مفروم (اختبار)",unit:"كجم",stock:20,minStock:3,unitCost:220},{id:"test-rice",name:"أرز (اختبار)",unit:"كجم",stock:15,minStock:2,unitCost:55},{id:"test-charcoal",name:"فحم (اختبار)",unit:"علبة",stock:10,minStock:2,unitCost:35}];
+    d.recipes=[{id:"r-test1",productId:"g001",lines:[{inventoryId:"test-beef",qty:.25},{inventoryId:"test-charcoal",qty:.03}]},{id:"r-test2",productId:"g008",lines:[{inventoryId:"test-rice",qty:.18}]}];
+    d.suppliers=[{id:"supplier-test",name:"مورد تجريبي",phone:"01000000000",address:"بيانات تجريبية",balance:0}];
+    d.shifts=[{id:"shift-test",cashier:"كاشير اختبار",openingCash:300,openedAt:new Date().toISOString(),closedAt:null}];
+    d.stockMovements=d.inventory.map(function(x){return {id:uid("sm"),inventoryId:x.id,itemName:x.name,type:"opening",qtyDelta:x.stock,balanceAfter:x.stock,unitCost:x.unitCost,reference:"TEST",notes:"رصيد اختبار منفصل",createdAt:new Date().toISOString(),dayKey:dayKey()};});
+    return d;
+  }
+  function toggleTestMode(){
+    if(!isTestMode){
+      saveState();isTestMode=true;
+      state=loadState(TEST_STORAGE_KEY);
+      if(!localStorage.getItem(TEST_STORAGE_KEY)){state=testDataSeed();saveState();}
+      cart=[];$("discountInput").value="0";renderAll();updateTestModeUI();
+      showToast("وضع الاختبار منفصل تمامًا عن بيانات المطعم.");
+    }else{
+      saveState();isTestMode=false;state=loadState(STORAGE_KEY);
+      cart=[];$("discountInput").value="0";renderAll();updateTestModeUI();
+      showToast("تم الرجوع إلى بيانات المطعم الفعلية.");
+    }
+  }
+  function updateTestModeUI(){
+    var text=isTestMode?"الخروج من الاختبار":"بيانات اختبار";
+    ["testModeBtn","testDataSettingsBtn"].forEach(function(id){var e=$(id);if(e){e.textContent=text;e.classList.toggle("test-active",isTestMode);}});
+  }
+  function clearTestData(){
+    if(!confirm("سيتم مسح بيانات الاختبار فقط دون لمس بيانات البيع الفعلية. متابعة؟"))return;
+    localStorage.removeItem(TEST_STORAGE_KEY);
+    if(isTestMode){state=testDataSeed();saveState();renderAll();}
+    showToast("تم مسح بيانات الاختبار.");
+  }
+  function renderInventory(){
+    var total=state.inventory.reduce(function(s,x){return s+Number(x.stock)*Number(x.unitCost);},0);
+    $("inventoryValue").textContent="قيمة المخزون: "+money(total)+" ج";
+    var low=state.inventory.filter(function(x){return Number(x.stock)<=Number(x.minStock);});
+    $("inventoryWarnings").textContent=low.length?low.length+" خامة عند حد التنبيه":"الأرصدة طبيعية";
+    $("inventoryEmpty").classList.toggle("hidden",state.inventory.length>0);
+    $("inventoryTableBody").innerHTML=state.inventory.map(function(x){
+      var isLow=Number(x.stock)<=Number(x.minStock);
+      return '<tr><td><b>'+escapeHtml(x.name)+'</b></td><td>'+escapeHtml(x.unit)+'</td><td>'+Number(x.stock).toFixed(3)+'</td><td>'+Number(x.minStock).toFixed(3)+'</td><td>'+money(x.unitCost)+' ج</td><td>'+money(x.stock*x.unitCost)+' ج</td><td>'+(isLow?'<span class="status-pill status-cancelled">منخفض</span>':'<span class="status-pill status-ready">متاح</span>')+'</td><td><button class="mini-btn" data-edit-inventory="'+escapeHtml(x.id)+'">تعديل</button></td></tr>';
+    }).join("");
+    var opts='<option value="">اختر خامة</option>'+state.inventory.map(function(x){return '<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+' ('+escapeHtml(x.unit)+')</option>';}).join("");
+    var movementOld=$("movementInventory").value;$("movementInventory").innerHTML=opts;$("movementInventory").value=movementOld;
+    renderRecipes();
+    $("stockMovementsBody").innerHTML=state.stockMovements.slice(0,100).map(function(m){return '<tr><td>'+dateText(m.createdAt)+' '+timeText(m.createdAt)+'</td><td>'+escapeHtml(m.itemName)+'</td><td>'+stockLabel(m.type)+'</td><td>'+(m.qtyDelta>0?"+":"")+Number(m.qtyDelta).toFixed(3)+'</td><td>'+Number(m.balanceAfter).toFixed(3)+'</td><td>'+escapeHtml((m.reference||"")+" "+(m.notes||""))+'</td></tr>';}).join("");
+  }
+  function renderRecipes(){
+    var old=$("recipeProduct").value;
+    $("recipeProduct").innerHTML='<option value="">اختر الصنف</option>'+state.products.filter(function(p){return p.active!==false;}).map(function(p){return '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+'</option>';}).join("");
+    $("recipeProduct").value=old;
+    $("recipesTableBody").innerHTML=state.recipes.map(function(r){
+      var p=state.products.find(function(x){return x.id===r.productId;});
+      var parts=r.lines.map(function(l){var x=inv(l.inventoryId);return (x?escapeHtml(x.name):"خامة غير موجودة")+" × "+l.qty;}).join("، ");
+      return '<tr><td>'+escapeHtml(p?p.name:"صنف محذوف")+'</td><td>'+parts+'</td><td>'+money(recipeCost(r))+' ج</td><td><button class="mini-btn danger" data-delete-recipe="'+escapeHtml(r.productId)+'">حذف</button></td></tr>';
+    }).join("");
+  }
+  function addRecipeRow(){
+    var row=document.createElement("div");row.className="recipe-line";
+    row.innerHTML='<select class="recipe-inventory" required><option value="">اختر خامة</option>'+state.inventory.map(function(x){return '<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>';}).join("")+'</select><input class="recipe-qty" type="number" min=".001" step=".001" required placeholder="الكمية"><button class="mini-btn danger" type="button" data-remove-line>حذف</button>';
+    $("recipeLines").appendChild(row);
+  }
+  function renderSuppliers(){
+    var opts='<option value="">اختر المورد</option>'+state.suppliers.map(function(s){return '<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.name)+'</option>';}).join("");
+    ["purchaseSupplier","treasurySupplier"].forEach(function(id){var e=$(id),old=e.value;e.innerHTML=opts;e.value=old;});
+    $("suppliersTableBody").innerHTML=state.suppliers.map(function(s){return '<tr><td>'+escapeHtml(s.name)+'</td><td>'+escapeHtml(s.phone||"")+'</td><td><b>'+money(s.balance)+' ج</b></td><td><button class="mini-btn" data-edit-supplier="'+escapeHtml(s.id)+'">تعديل</button></td></tr>';}).join("");
+  }
+  function addPurchaseRow(){
+    var row=document.createElement("div");row.className="purchase-line";
+    row.innerHTML='<select class="purchase-inventory" required><option value="">اختر خامة</option>'+state.inventory.map(function(x){return '<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>';}).join("")+'</select><input class="purchase-qty" type="number" min=".001" step=".001" required placeholder="الكمية"><input class="purchase-cost" type="number" min="0" step=".01" required placeholder="سعر الوحدة"><button class="mini-btn danger" type="button" data-remove-line>×</button>';
+    $("purchaseLines").appendChild(row);updatePurchaseTotal();
+  }
+  function updatePurchaseTotal(){
+    var total=Array.from(document.querySelectorAll(".purchase-line")).reduce(function(s,r){return s+(Number(r.querySelector(".purchase-qty").value)||0)*(Number(r.querySelector(".purchase-cost").value)||0);},0);
+    $("purchaseTotal").textContent="الإجمالي: "+money(total)+" ج";return total;
+  }
+  function savePurchase(event){
+    event.preventDefault();
+    var supplier=state.suppliers.find(function(s){return s.id===$("purchaseSupplier").value;});
+    var lines=Array.from(document.querySelectorAll(".purchase-line")).map(function(r){return {inventoryId:r.querySelector(".purchase-inventory").value,qty:Number(r.querySelector(".purchase-qty").value),unitCost:Number(r.querySelector(".purchase-cost").value)};}).filter(function(l){return l.inventoryId&&l.qty>0&&l.unitCost>=0;});
+    if(!supplier||!lines.length){showToast("اختر موردًا وخامة واحدة على الأقل.",true);return;}
+    var total=lines.reduce(function(s,l){return s+l.qty*l.unitCost;},0),cash=$("purchasePayment").value==="cash";
+    if(cash&&!shiftOpen()){showToast("افتح وردية قبل تسجيل شراء نقدي.",true);return;}
+    var purchase={id:uid("pur"),invoiceNo:$("purchaseInvoiceNo").value.trim()||("PUR-"+(state.purchases.length+1)),supplierId:supplier.id,supplierName:supplier.name,total:total,paymentType:cash?"cash":"credit",createdAt:new Date().toISOString(),dayKey:dayKey(),lines:lines,notes:$("purchaseNotes").value.trim()};
+    lines.forEach(function(l){
+      var x=inv(l.inventoryId),oldVal=Number(x.stock)*Number(x.unitCost),newQty=Number(x.stock)+l.qty;
+      x.unitCost=newQty?(oldVal+l.qty*l.unitCost)/newQty:l.unitCost;
+      stockMove(x.id,"receipt",l.qty,purchase.invoiceNo,"استلام فاتورة من "+supplier.name,l.unitCost);
+    });
+    if(cash)cashMovement("purchase_payment",total,"شراء خامات "+purchase.invoiceNo,{supplierId:supplier.id});
+    else supplier.balance=Number(supplier.balance||0)+total;
+    state.purchases.unshift(purchase);saveState();$("purchaseForm").reset();$("purchaseLines").innerHTML="";addPurchaseRow();renderPurchases();renderInventory();renderShifts();renderReports();
+    showToast("تم تسجيل الشراء وإضافة الرصيد للمخزون دون اعتباره مصروفًا تشغيليًا.");
+  }
+  function renderPurchases(){
+    renderSuppliers();
+    $("purchasesTableBody").innerHTML=state.purchases.slice(0,100).map(function(p){return '<tr><td>'+dateText(p.createdAt)+'</td><td>'+escapeHtml(p.invoiceNo)+'</td><td>'+escapeHtml(p.supplierName)+'</td><td>'+money(p.total)+' ج</td><td>'+(p.paymentType==="credit"?"آجل":"نقدي")+'</td><td>'+escapeHtml(p.lines.map(function(l){var x=inv(l.inventoryId);return (x?x.name:"خامة")+" × "+l.qty;}).join("، "))+'</td></tr>';}).join("");
+  }
+  function renderShifts(){
+    var shift=shiftOpen(),expected=shiftExpected(shift);
+    $("shiftStatus").textContent=shift?"وردية مفتوحة — "+(shift.cashier||"الكاشير"):"لا توجد وردية مفتوحة";
+    $("shiftStatus").className="status-pill "+(shift?"status-ready":"status-cancelled");
+    var rows=[["رصيد البداية",shift?money(shift.openingCash)+" ج":"—"],["المبيعات النقدية",shift?money(state.treasuryMovements.filter(function(m){return m.shiftId===shift.id&&m.type==="sale_cash";}).reduce(function(s,m){return s+m.amount;},0))+" ج":"—"],["المبيعات الإلكترونية",shift?money(state.orders.filter(function(o){return o.shiftId===shift.id&&o.paymentMethod!=="cash"&&o.status!=="cancelled";}).reduce(function(s,o){return s+o.total;},0))+" ج":"—"],["النقدية المتوقعة",money(expected)+" ج"]];
+    $("shiftSummary").innerHTML=rows.map(function(x){return '<div class="report-card"><span>'+x[0]+'</span><strong>'+x[1]+'</strong></div>';}).join("");
+    $("openShiftForm").classList.toggle("hidden",!!shift);$("closeShiftForm").classList.toggle("hidden",!shift);$("treasuryForm").classList.toggle("hidden",!shift);
+    $("shiftReconcile").textContent=shift?"النقدية المتوقعة بالدرج: "+money(expected)+" جنيه":"";
+    $("treasuryTableBody").innerHTML=state.treasuryMovements.slice(0,100).map(function(m){return '<tr><td>'+dateText(m.createdAt)+'</td><td>'+treasuryLabel(m.type)+'</td><td>'+escapeHtml(m.description)+'</td><td>'+(m.signedAmount>0?"+":"−")+money(m.amount)+' ج</td><td>'+escapeHtml((state.shifts.find(function(s){return s.id===m.shiftId;})||{}).cashier||"—")+'</td></tr>';}).join("");
+    $("shiftsTableBody").innerHTML=state.shifts.map(function(s){return '<tr><td>'+escapeHtml(s.cashier||"")+'</td><td>'+dateText(s.openedAt)+'</td><td>'+(s.closedAt?dateText(s.closedAt):"—")+'</td><td>'+money(s.openingCash)+'</td><td>'+money(s.expectedCash||shiftExpected(s))+'</td><td>'+(s.actualCash==null?"—":money(s.actualCash))+'</td><td>'+(s.difference==null?"—":money(s.difference))+'</td><td>'+(s.closedAt?"مغلقة":"مفتوحة")+'</td></tr>';}).join("");
+  }
+  function renderCustomers(){
+    var q=($("customerSearch").value||"").toLowerCase().trim();
+    var list=state.customers.filter(function(c){return !q||(c.name+" "+c.phone).toLowerCase().indexOf(q)>=0;});
+    $("customersCount").textContent=list.length+" عميل";
+    $("customersTableBody").innerHTML=list.map(function(c){
+      var orders=state.orders.filter(function(o){return o.customerId===c.id;});
+      var total=orders.filter(function(o){return o.status!=="cancelled";}).reduce(function(s,o){return s+Number(o.total);},0);
+      return '<tr><td>'+escapeHtml(c.name)+'</td><td>'+escapeHtml(c.phone)+'</td><td>'+(c.addresses||[]).length+'</td><td>'+orders.length+'</td><td>'+money(total)+' ج</td><td><button class="mini-btn" data-customer-detail="'+escapeHtml(c.id)+'">فواتير</button><button class="mini-btn" data-customer-edit="'+escapeHtml(c.id)+'">تعديل</button></td></tr>';
+    }).join("");
+  }
+  function customerDetail(id){
+    var c=state.customers.find(function(x){return x.id===id;});if(!c)return;
+    var orders=state.orders.filter(function(o){return o.customerId===id;});
+    $("customerInvoices").innerHTML='<p><b>'+escapeHtml(c.name)+'</b> — '+escapeHtml(c.phone)+'</p><p>العناوين: '+escapeHtml((c.addresses||[]).join(" / ")||"لا يوجد")+'</p><div class="table-scroll"><table><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>'+orders.map(function(o){return '<tr><td>#'+o.orderNo+'</td><td>'+dateText(o.createdAt)+'</td><td>'+money(o.total)+' ج</td><td>'+statusLabel(o.status)+'</td></tr>';}).join("")+'</tbody></table></div>';
+  }
+  function returnOrder(id){
+    var o=state.orders.find(function(x){return x.id===id;});if(!o||o.status!=="delivered"){showToast("المرتجع متاح للطلبات المسلّمة فقط.",true);return;}
+    if(!confirm("تأكيد رد كامل الطلب رقم "+o.orderNo+"؟"))return;
+    restoreSale(o,"sales_return","مرتجع بيع "+o.orderNo);
+    var ret={id:uid("ret"),orderId:o.id,orderNo:o.orderNo,amount:Math.max(0,o.subtotal-o.discount),refundTotal:o.total,cogsReturned:o.cogs||0,dayKey:dayKey(),createdAt:new Date().toISOString()};
+    state.salesReturns.unshift(ret);o.status="returned";
+    if(o.paymentMethod==="cash"&&shiftOpen())cashMovement("sale_refund",o.total,"رد فاتورة رقم "+o.orderNo);
+    saveState();renderOrders();renderKitchen();renderInventory();renderShifts();renderReports();showToast("تم تسجيل المرتجع وإعادة مكونات الوصفة.");
+  }
+  function cancelNewOrder(id){
+    var o=state.orders.find(function(x){return x.id===id;});if(!o||o.status!=="new"){showToast("الإلغاء متاح للطلب الجديد فقط.",true);return;}
+    if(!confirm("إلغاء الطلب الجديد رقم "+o.orderNo+"؟"))return;
+    restoreSale(o,"cancel_return","عكس خصم مخزون لطلب ملغي "+o.orderNo);
+    if(o.paymentMethod==="cash"&&shiftOpen())cashMovement("sale_cancel",o.total,"عكس تحصيل طلب ملغي "+o.orderNo);
+    o.status="cancelled";saveState();renderOrders();renderKitchen();renderInventory();renderShifts();renderReports();showToast("تم الإلغاء وإرجاع الخامات.");
+  }
+  function renderCustomersAndFinance(){}
+  function addAdditionalListeners(){
+    $("inventoryForm").addEventListener("submit",function(e){
+      e.preventDefault();var id=$("inventoryId").value,n=$("inventoryName").value.trim(),unit=$("inventoryUnit").value;
+      var qty=Number($("inventoryStock").value),min=Number($("inventoryMin").value),cost=Number($("inventoryCost").value);
+      if(qty<0||min<0||cost<0){showToast("القيم لا يمكن أن تكون سالبة.",true);return;}
+      var x=inv(id);
+      if(x){var delta=qty-x.stock;x.name=n;x.unit=unit;x.minStock=min;x.unitCost=cost;if(Math.abs(delta)>.000001)stockMove(x.id,delta>0?"adjust_in":"adjust_out",delta,"EDIT","تعديل رصيد",cost);}
+      else{x={id:uid("inv"),name:n,unit:unit,stock:0,minStock:min,unitCost:cost};state.inventory.push(x);if(qty>0)stockMove(x.id,"opening",qty,"OPENING","رصيد افتتاحي",cost);}
+      saveState();$("inventoryForm").reset();$("inventoryId").value="";$("inventoryFormTitle").textContent="إضافة خامة";renderInventory();renderReports();showToast("تم حفظ الخامة.");
+    });
+    $("stockMovementForm").addEventListener("submit",function(e){
+      e.preventDefault();var x=inv($("movementInventory").value),type=$("movementType").value,qty=Number($("movementQty").value),delta=qty;
+      if(!x||!Number.isFinite(qty)||qty<=0){showToast("اختر خامة وكمية صحيحة.",true);return;}
+      if(type==="stocktake")delta=qty-x.stock;else if(["production","waste","purchase_return","adjust_out"].indexOf(type)>=0)delta=-qty;
+      if(x.stock+delta<-.000001){showToast("الرصيد غير كافٍ.",true);return;}
+      stockMove(x.id,type,delta,"MANUAL",$("movementNotes").value,x.unitCost);saveState();$("stockMovementForm").reset();renderInventory();renderReports();showToast("تم تسجيل حركة المخزون.");
+    });
+    $("recipeForm").addEventListener("submit",function(e){
+      e.preventDefault();var productId=$("recipeProduct").value;
+      var lines=Array.from(document.querySelectorAll(".recipe-line")).map(function(r){return {inventoryId:r.querySelector(".recipe-inventory").value,qty:Number(r.querySelector(".recipe-qty").value)};}).filter(function(l){return l.inventoryId&&l.qty>0;});
+      if(!productId||!lines.length){showToast("اختر الصنف ومكوناته.",true);return;}
+      var map={};lines.forEach(function(l){map[l.inventoryId]=(map[l.inventoryId]||0)+l.qty;});
+      var recipe=recipeFor(productId);if(!recipe){recipe={id:uid("rec"),productId:productId,lines:[]};state.recipes.push(recipe);}
+      recipe.lines=Object.keys(map).map(function(id){return {inventoryId:id,qty:map[id]};});
+      saveState();$("recipeLines").innerHTML="";addRecipeRow();renderInventory();showToast("تم حفظ الوصفة وتكلفتها "+money(recipeCost(recipe))+" ج.");
+    });
+    $("addRecipeLineBtn").addEventListener("click",addRecipeRow);
+    $("supplierForm").addEventListener("submit",function(e){
+      e.preventDefault();var id=$("supplierId").value,s=state.suppliers.find(function(x){return x.id===id;});
+      if(!s){s={id:uid("sup"),balance:0};state.suppliers.push(s);}
+      s.name=$("supplierName").value.trim();s.phone=$("supplierPhone").value.trim();s.address=$("supplierAddress").value.trim();
+      saveState();$("supplierForm").reset();$("supplierId").value="";renderPurchases();showToast("تم حفظ المورد.");
+    });
+    $("purchaseForm").addEventListener("submit",savePurchase);
+    $("addPurchaseLineBtn").addEventListener("click",addPurchaseRow);
+    $("purchaseLines").addEventListener("input",updatePurchaseTotal);
+    $("treasuryType").addEventListener("change",function(){$("treasurySupplierLabel").classList.toggle("hidden",this.value!=="supplier_payment");});
+    $("openShiftForm").addEventListener("submit",function(e){
+      e.preventDefault();if(shiftOpen()){showToast("توجد وردية مفتوحة بالفعل.",true);return;}
+      var opening=Number($("shiftOpeningCash").value);if(opening<0){showToast("رصيد بداية غير صحيح.",true);return;}
+      state.shifts.unshift({id:uid("shift"),cashier:$("shiftCashier").value.trim()||"الكاشير",openingCash:opening,openedAt:new Date().toISOString(),closedAt:null});
+      saveState();renderShifts();showToast("تم فتح الوردية.");
+    });
+    $("treasuryForm").addEventListener("submit",function(e){
+      e.preventDefault();var type=$("treasuryType").value,amount=Number($("treasuryAmount").value),supplierId=$("treasurySupplier").value;
+      try{
+        if(type==="supplier_payment"){var s=state.suppliers.find(function(x){return x.id===supplierId;});if(!s||amount>s.balance){showToast("تحقق من المورد والرصيد المستحق.",true);return;}s.balance-=amount;}
+        cashMovement(type,amount,$("treasuryDescription").value,{supplierId:supplierId});saveState();$("treasuryForm").reset();$("treasurySupplierLabel").classList.add("hidden");renderShifts();renderReports();renderPurchases();showToast("تم تسجيل حركة الخزينة.");
+      }catch(err){showToast(err.message,true);}
+    });
+    $("closeShiftForm").addEventListener("submit",function(e){
+      e.preventDefault();var s=shiftOpen(),actual=Number($("shiftActualCash").value);if(!s||actual<0||!Number.isFinite(actual)){showToast("أدخل النقدية الفعلية بشكل صحيح.",true);return;}
+      s.expectedCash=shiftExpected(s);s.actualCash=actual;s.difference=actual-s.expectedCash;s.closeNotes=$("shiftCloseNotes").value;s.closedAt=new Date().toISOString();saveState();renderShifts();renderReports();showToast("تم إقفال الوردية. الفرق: "+money(s.difference)+" جنيه.");
+    });
+    $("customerForm").addEventListener("submit",function(e){
+      e.preventDefault();var id=$("customerId").value,name=$("customerEditName").value.trim(),phone=$("customerEditPhone").value.trim(),key=phoneKey(phone),addr=$("customerEditAddress").value.trim();
+      if(!key){showToast("رقم الهاتف مطلوب.",true);return;}
+      var duplicate=state.customers.find(function(c){return phoneKey(c.phone)===key&&c.id!==id;});if(duplicate){showToast("رقم الهاتف مسجل لعميل آخر.",true);return;}
+      var c=state.customers.find(function(x){return x.id===id;});if(!c){c={id:uid("cus"),addresses:[],createdAt:new Date().toISOString()};state.customers.push(c);}
+      c.name=name;c.phone=phone;c.addresses=Array.isArray(c.addresses)?c.addresses:[];
+      if(addr&&c.addresses.indexOf(addr)<0)c.addresses.push(addr);
+      saveState();$("customerForm").reset();$("customerId").value="";$("customerFormTitle").textContent="إضافة عميل";renderCustomers();customerDetail(c.id);showToast("تم حفظ العميل.");
+    });
+    $("customerSearch").addEventListener("input",renderCustomers);
+    $("testModeBtn").addEventListener("click",toggleTestMode);$("testDataSettingsBtn").addEventListener("click",toggleTestMode);$("clearTestDataBtn").addEventListener("click",clearTestData);
+    $("exportAccountingCsvBtn").addEventListener("click",exportAccountingCsv);
+    $("customerPhone").addEventListener("blur",function(){var k=phoneKey(this.value),c=state.customers.find(function(x){return phoneKey(x.phone)===k;});if(c&&!$("customerName").value.trim())$("customerName").value=c.name;});
+    $("recipeLines").innerHTML="";addRecipeRow();$("purchaseLines").innerHTML="";addPurchaseRow();updateTestModeUI();
+  }
   function placeOrder() {
     if(!cart.length){showToast("أضف صنفًا واحدًا على الأقل.",true);return;}
     var name=$("customerName").value.trim(),phone=$("customerPhone").value.trim();
