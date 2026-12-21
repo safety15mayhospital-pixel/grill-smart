@@ -122,11 +122,11 @@
   function totalValue() { return Math.max(0,subtotal()-discountValue()+deliveryFee()); }
 
   function switchView(view) {
-    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",prep:"صفحة التحضير",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
+    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",prep:"صفحة التحضير",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والخامات",recipes:"وصفات الأصناف",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
     document.querySelectorAll("[data-view-section]").forEach(function(el){el.classList.toggle("active",el.id==="view-"+view);});
     document.querySelectorAll(".nav-link").forEach(function(el){el.classList.toggle("active",el.getAttribute("data-view")===view);});
     $("pageTitle").textContent=names[view]||"مشويات سمارت"; $("sidebar").classList.remove("open");
-    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="prep")renderPrep(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings(); if(view==="inventory")renderInventory(); if(view==="purchases")renderPurchases(); if(view==="shifts")renderShifts(); if(view==="customers")renderCustomers();
+    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="prep")renderPrep(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings(); if(view==="inventory")renderInventory(); if(view==="recipes")renderRecipes(); if(view==="purchases")renderPurchases(); if(view==="shifts")renderShifts(); if(view==="customers")renderCustomers();
   }
 
   function renderCategories() {
@@ -524,8 +524,8 @@
     var filtered=state.orders.filter(function(o){return(status==="all"||o.status===status)&&(date==="all"||o.dayKey===dayKey());});
     $("ordersResultCount").textContent=filtered.length+" طلب";$("ordersEmpty").classList.toggle("hidden",filtered.length>0);
     $("ordersTableBody").innerHTML=filtered.map(function(o){
-      var actions='<button class="mini-btn" data-view-receipt="'+escapeHtml(o.id)+'">فاتورة</button>';
-      if(o.status==="ready")actions+='<button class="mini-btn" data-whatsapp-order="'+escapeHtml(o.id)+'">واتساب</button>';
+      var actions='<button class="mini-btn" data-view-receipt="'+escapeHtml(o.id)+'">فاتورة</button><button class="mini-btn whatsapp-mini-btn" data-whatsapp-receipt="'+escapeHtml(o.id)+'">إرسال الفاتورة واتساب</button>';
+      if(o.status==="ready")actions+='<button class="mini-btn" data-whatsapp-order="'+escapeHtml(o.id)+'">إبلاغ جاهزية واتساب</button>';
       if(o.status==="new")actions+='<button class="mini-btn danger" data-cancel-order="'+escapeHtml(o.id)+'">إلغاء</button>';
       else if(o.status==="delivered")actions+='<button class="mini-btn danger" data-return-order="'+escapeHtml(o.id)+'">مرتجع</button>';
       else if(o.status==="preparing"||o.status==="ready")actions+='<button class="mini-btn" data-next-status="'+escapeHtml(o.id)+'">تحديث</button>';
@@ -648,10 +648,12 @@
   function openWhatsApp(order,message) {
     if(!order)return;
     var phone=whatsappPhone(order.customerPhone);
-    var url="https://web.whatsapp.com/send"+(phone?"?phone="+encodeURIComponent(phone)+"&":"?")+"text="+encodeURIComponent(message);
-    var popup=window.open(url,"_blank","noopener,noreferrer");
-    if(!popup)showToast("اسمح بفتح النوافذ المنبثقة لفتح واتساب.",true);
-    else if(!phone)showToast("اختر محادثة العميل داخل واتساب؛ لا يوجد رقم صالح محفوظ للطلب.");
+    var url="https://wa.me/"+(phone?encodeURIComponent(phone):"")+"?text="+encodeURIComponent(message);
+    // Use a real anchor click inside the user's click gesture; window.open with noopener can return null even when it opens.
+    var link=document.createElement("a");
+    link.href=url;link.target="_blank";link.rel="noopener noreferrer";
+    document.body.appendChild(link);link.click();link.remove();
+    if(!phone)showToast("واتساب اتفتح برسالة جاهزة؛ اختار محادثة العميل لإرسالها.");
   }
   function receiptMessage(order) {
     var lines=["فاتورة "+(state.settings.restaurantName||"مشويات سمارت"),"رقم الدور: "+String(order.orderNo).padStart(3,"0"),"التاريخ: "+dateText(order.createdAt)+" "+timeText(order.createdAt),"--------------------"];
@@ -751,6 +753,7 @@
     var next=event.target.closest("[data-next-status]"); if(next){updateOrderStatus(next.getAttribute("data-next-status"));return;}
     var kitchen=event.target.closest("[data-kitchen-next]"); if(kitchen){updateOrderStatus(kitchen.getAttribute("data-kitchen-next"));return;}
     var prepNext=event.target.closest("[data-prep-next]"); if(prepNext){updateOrderStatus(prepNext.getAttribute("data-prep-next"));renderPrep();return;}
+    var whatsappReceipt=event.target.closest("[data-whatsapp-receipt]"); if(whatsappReceipt){var invoiceOrder=state.orders.find(function(o){return o.id===whatsappReceipt.getAttribute("data-whatsapp-receipt");});if(invoiceOrder)openWhatsApp(invoiceOrder,receiptMessage(invoiceOrder));return;}
     var whatsapp=event.target.closest("[data-whatsapp-order]"); if(whatsapp){var order=state.orders.find(function(o){return o.id===whatsapp.getAttribute("data-whatsapp-order");});if(order)openWhatsApp(order,readyMessage(order));return;}
     var cancel=event.target.closest("[data-cancel-order]"); if(cancel){cancelOrder(cancel.getAttribute("data-cancel-order"));return;}
     var returned=event.target.closest("[data-return-order]"); if(returned){returnOrder(returned.getAttribute("data-return-order"));return;}
