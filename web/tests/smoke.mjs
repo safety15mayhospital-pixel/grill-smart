@@ -50,7 +50,7 @@ try {
   const backupPath = "/tmp/grill-smart-test-backup.json";
   await backup.saveAs(backupPath);
   const backupJson = JSON.parse(await readFile(backupPath, "utf8"));
-  for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"]) {
+  for (const key of ["inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns","stockBatches","wasteRecords"]) {
     if (!Array.isArray(backupJson.state[key])) throw new Error("حقل النسخ الاحتياطي مفقود: " + key);
   }
   await page.locator('[data-view="orders"]').click();
