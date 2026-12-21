@@ -172,6 +172,8 @@ test("partial sales returns restore stock proportionally and allow a final settl
   let returnPromptCount = 0;
   page.on("dialog", dialog => { if (dialog.type === "prompt") dialog.accept(returnPromptCount++ === 0 ? "25" : "75"); else dialog.accept(); });
   await page.goto("/");
+  await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
+  await page.reload();
   await page.locator("#testModeBtn").click();
   await page.locator('[data-view="pos"]').click();
   await page.locator('[data-add-product="g001"]').click();
@@ -183,6 +185,7 @@ test("partial sales returns restore stock proportionally and allow a final settl
   await page.locator('[data-kitchen-next]').click();
   await page.locator('[data-view="orders"]').click();
   await page.locator("[data-return-order]").click();
+  await expect(page.locator("#toast")).toContainText("تم تسجيل المرتجع بنسبة 25%");
   await expect(page.locator("#ordersTableBody")).toContainText("تم التسليم");
   await page.locator('[data-view="inventory"]').click();
   const beefAfterPartial = page.locator("#inventoryTableBody tr").filter({ hasText: "لحم مفروم (اختبار)" });
@@ -198,6 +201,8 @@ test("partial sales returns restore stock proportionally and allow a final settl
 
 test("WhatsApp receipt and ready-order message open WhatsApp Web with customer phone", async ({ page }) => {
   await page.goto("/");
+  await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
+  await page.reload();
   await page.locator("#testModeBtn").click();
   await page.locator('[data-view="pos"]').click();
   await page.locator('[data-add-product="g001"]').click();
@@ -214,9 +219,9 @@ test("WhatsApp receipt and ready-order message open WhatsApp Web with customer p
   await page.locator('[data-view="kitchen"]').click();
   await page.locator('[data-kitchen-next]').click();
   await page.locator('[data-kitchen-next]').click();
-  await expect(page.locator('[data-whatsapp-order]')).toHaveCount(1);
+  await expect(page.locator("#kitchenBoard [data-whatsapp-order]")).toHaveCount(1);
   const readyPopup = page.waitForEvent("popup");
-  await page.locator('[data-whatsapp-order]').click();
+  await page.locator("#kitchenBoard [data-whatsapp-order]").click();
   const readyTab = await readyPopup;
   await expect(readyTab).toHaveURL(/web\.whatsapp\.com\/send\?phone=201012345678/);
   await expect(readyTab).toHaveURL(/text=/);
@@ -226,11 +231,12 @@ test("WhatsApp receipt and ready-order message open WhatsApp Web with customer p
 
 test("separate preparation screen shows recipe quantities, ingredient cost, sale price and profit", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.removeItem("grill_smart_web_test_v1"); sessionStorage.clear(); });
   await page.reload();
+  await page.locator("#testModeBtn").click();
   await page.locator('[data-view="inventory"]').click();
   await page.locator("#inventoryTableBody [data-edit-inventory]").first().click();
-  await page.locator("#inventoryCost").fill("200");
+  await page.locator("#inventoryCost").fill("0");
   await page.locator("#inventoryForm button[type=submit]").click();
   await page.locator('[data-view="prep"]').click();
   await expect(page.locator("#pageTitle")).toHaveText("صفحة التحضير");
@@ -242,7 +248,7 @@ test("separate preparation screen shows recipe quantities, ingredient cost, sale
   await page.locator('[data-close-modal="receiptModal"]').last().click();
   await page.locator('[data-view="prep"]').click();
   await expect(page.locator("#prepOrders")).toContainText("دور #");
-  await expect(page.locator("#prepOrders")).toContainText("لحم مفروم بلدي");
+  await expect(page.locator("#prepOrders")).toContainText("لحم مفروم (اختبار)");
   await expect(page.locator("#prepOrders")).toContainText("سعر البيع");
   await expect(page.locator("#prepOrders")).toContainText("تكلفة الوحدة");
 });
