@@ -43,6 +43,7 @@ class PageParser(HTMLParser):
 page = (ROOT / "index.html").read_text(encoding="utf-8")
 js = (ROOT / "app.js").read_text(encoding="utf-8")
 service_worker = (ROOT / "sw.js").read_text(encoding="utf-8")
+css = (ROOT / "styles.css").read_text(encoding="utf-8")
 parser = PageParser()
 parser.feed(page)
 
@@ -58,6 +59,14 @@ if missing_ids:
 missing_assets = sorted({name for name in parser.local_assets if name and not (ROOT / name).is_file()})
 if missing_assets:
     raise SystemExit("Missing local web assets: " + ", ".join(missing_assets))
+
+if re.search(r'@import\\s', css, re.IGNORECASE):
+    raise SystemExit("External CSS imports are not allowed.")
+if re.search(r'url\\(\\s*["\\']?(?:https?:)?//', css, re.IGNORECASE):
+    raise SystemExit("Remote CSS resources are not allowed.")
+for unsafe_pattern in (r'\\beval\\s*\\(', r'\\bnew\\s+Function\\s*\\(', r'document\\.write\\s*\\('):
+    if re.search(unsafe_pattern, js):
+        raise SystemExit("Unsafe dynamic JavaScript execution primitive found: " + unsafe_pattern)
 
 if parser.inline_scripts:
     raise SystemExit("Inline scripts are not allowed; move code to app.js.")
