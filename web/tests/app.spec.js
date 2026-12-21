@@ -223,3 +223,27 @@ test("WhatsApp receipt and ready-order message open WhatsApp Web with customer p
   await expect(readyTab).toHaveURL(/text=/);
   await readyTab.close();
 });
+
+
+test("separate preparation screen shows recipe quantities, ingredient cost, sale price and profit", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('[data-view="inventory"]').click();
+  await page.locator("#inventoryTableBody [data-edit-inventory]").first().click();
+  await page.locator("#inventoryCost").fill("200");
+  await page.locator("#inventoryForm button[type=submit]").click();
+  await page.locator('[data-view="prep"]').click();
+  await expect(page.locator("#pageTitle")).toHaveText("صفحة التحضير");
+  await expect(page.locator("#prepPricingBody")).toContainText("120.00 ج");
+  await expect(page.locator("#prepPricingBody")).toContainText("غير مكتملة");
+  await page.locator('[data-view="pos"]').click();
+  await page.locator('[data-add-product="g001"]').click();
+  await page.locator("#saveOrderBtn").click();
+  await page.locator('[data-close-modal="receiptModal"]').last().click();
+  await page.locator('[data-view="prep"]').click();
+  await expect(page.locator("#prepOrders")).toContainText("دور #");
+  await expect(page.locator("#prepOrders")).toContainText("لحم مفروم بلدي");
+  await expect(page.locator("#prepOrders")).toContainText("سعر البيع");
+  await expect(page.locator("#prepOrders")).toContainText("تكلفة الوحدة");
+});

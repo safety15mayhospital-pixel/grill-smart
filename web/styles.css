@@ -11,3 +11,21 @@
 .sidebar{overflow-y:auto}.main-nav{overflow-y:auto;max-height:calc(100vh - 330px)}
 
 .purchase-line{grid-template-columns:minmax(140px,1.3fr) minmax(75px,.6fr) minmax(90px,.7fr) minmax(130px,.9fr) auto}.purchase-expiry{width:100%;min-width:0;padding:9px;border:1px solid #e1e9e4;border-radius:8px;background:#fff;font-size:11px}@media(max-width:800px){.purchase-line{grid-template-columns:1fr 1fr}.purchase-line select{grid-column:1/-1}.purchase-expiry{grid-column:1/-1}}
+
+/* Independent preparation screen */
+.prep-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.prep-summary .report-card{margin:0}
+.prep-orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:18px}
+.prep-order-card{background:#fff;border:1px solid #e5ece7;border-radius:14px;padding:15px;box-shadow:0 5px 18px #173a3508}
+.prep-order-head,.prep-item-head,.prep-order-total,.prep-finance{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.prep-order-head{padding-bottom:11px;border-bottom:1px solid #edf1ee}
+.prep-order-head>div{display:grid;gap:4px}.prep-order-head>div span{font-size:10px;color:#84928b}
+.prep-item{padding:12px 0;border-bottom:1px dashed #e5ece7}.prep-item-head strong{color:#234b40;font-size:13px}.prep-item-head span{font-size:11px;color:#78877f}
+.prep-ingredients{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.prep-ingredients li{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#718079}
+.prep-ingredients li b{color:#354b40}
+.prep-finance{justify-content:flex-start;gap:8px 16px;font-size:10px;color:#718079}
+.prep-finance span{display:flex;gap:5px}.prep-finance b{color:#234b40}
+.prep-order-total{padding-top:12px;font-size:11px;color:#718079}.prep-order-total span{display:flex;gap:5px}.prep-order-total b{color:#173a35}
+.prep-pricing{margin-top:16px}
+@media(max-width:650px){.prep-summary{grid-template-columns:1fr 1fr}.prep-orders{grid-template-columns:1fr}.prep-ingredients{grid-template-columns:1fr}}

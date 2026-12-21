@@ -38,7 +38,7 @@ missing_assets = sorted({name for name in parser.local_assets if name and not (R
 if missing_assets:
     raise SystemExit("Missing local web assets: " + ", ".join(missing_assets))
 
-required_views = {"view-pos", "view-orders", "view-kitchen", "view-menu", "view-reports", "view-settings", "view-inventory", "view-purchases", "view-shifts", "view-customers"}
+required_views = {"view-pos", "view-orders", "view-kitchen", "view-prep", "view-menu", "view-reports", "view-settings", "view-inventory", "view-purchases", "view-shifts", "view-customers"}
 found_views = set(re.findall(r'id="(view-[a-z]+)"\s+data-view-section', page))
 if required_views != found_views:
     raise SystemExit("Missing or unexpected navigation sections: " + repr(sorted(required_views ^ found_views)))
