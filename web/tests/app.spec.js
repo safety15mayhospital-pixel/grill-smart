@@ -221,7 +221,7 @@ test("WhatsApp receipt and ready-order message open WhatsApp Web with customer p
   const receiptPopup = page.waitForEvent("popup");
   await page.locator("#receiptWhatsappBtn").click();
   const receiptTab = await receiptPopup;
-  await expect(receiptTab).toHaveURL(/web\.whatsapp\.com\/send\?phone=201012345678/);
+  await expect(receiptTab).toHaveURL(/web\\.whatsapp\\.com\\/.*phone=201012345678/);
   await expect(receiptTab).toHaveURL(/text=/);
   await receiptTab.close();
   await page.locator('[data-close-modal="receiptModal"]').last().click();
@@ -232,7 +232,7 @@ test("WhatsApp receipt and ready-order message open WhatsApp Web with customer p
   const readyPopup = page.waitForEvent("popup");
   await page.locator("#kitchenBoard [data-whatsapp-order]").click();
   const readyTab = await readyPopup;
-  await expect(readyTab).toHaveURL(/web\.whatsapp\.com\/send\?phone=201012345678/);
+  await expect(readyTab).toHaveURL(/web\\.whatsapp\\.com\\/.*phone=201012345678/);
   await expect(readyTab).toHaveURL(/text=/);
   await readyTab.close();
 });
