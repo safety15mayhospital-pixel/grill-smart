@@ -29,21 +29,45 @@ jobs:
         run: |
           set -euo pipefail
           SNAPSHOT="84dbc701deea29587d2862f71330e8b435f47eb4"
-          : > source-archive.b64
-          for n in $(seq -w 1 14); do
-            if [ "$n" = "03" ]; then
-              git show "$SNAPSHOT:repair03.part1" >> source-archive.b64
-              git show "$SNAPSHOT:repair03.part2" >> source-archive.b64
-            else
-              path="$SNAPSHOT:source.part$n"
-              git show "$path" >> source-archive.b64
+          EXPECTED="0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
+          build_candidate() {
+            mode="$1"
+            : > source-archive.b64
+            for n in $(seq -w 1 14); do
+              if [ "$n" = "03" ] && [[ "$mode" == *"repair03"* ]]; then
+                git show "$SNAPSHOT:repair03.part1" >> source-archive.b64
+                git show "$SNAPSHOT:repair03.part2" >> source-archive.b64
+              elif [ "$n" = "12" ] && [ "$mode" = "fix12" ]; then
+                git show "$SNAPSHOT:fix12seg1" >> source-archive.b64
+                git show "$SNAPSHOT:fix12seg2" >> source-archive.b64
+                git show "$SNAPSHOT:fix12seg3" >> source-archive.b64
+                git show "$SNAPSHOT:fix12seg4" >> source-archive.b64
+                git show "$SNAPSHOT:repair12.part2" >> source-archive.b64
+              elif [ "$n" = "12" ] && [ "$mode" = "repair03_repair12" ]; then
+                git show "$SNAPSHOT:repair12.part1" >> source-archive.b64
+                git show "$SNAPSHOT:repair12.part2" >> source-archive.b64
+              else
+                path="$SNAPSHOT:source.part$n"
+                git show "$path" >> source-archive.b64
+              fi
+            done
+            base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
+            actual="$(sha256sum grill-smart-cloud-source.zip | awk '{print $1}')"
+            echo "Archive variant $mode SHA-256: $actual"
+            if [ "$actual" = "$EXPECTED" ]; then
+              echo "Verified expected SHA-256 using variant $mode"
+              return 0
+            fi
+            return 1
+          }
+          found=0
+          for mode in base repair03 repair03_repair12 fix12; do
+            if build_candidate "$mode"; then
+              found=1
+              break
             fi
           done
-          base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
-          ACTUAL="$(sha256sum grill-smart-cloud-source.zip | awk '{print $1}')"
-          EXPECTED="0fe0f85ff5f6f0687245670186c015f26cdbc18e89b887d0a5ae8b7762b34b83"
-          echo "Archive SHA-256: $ACTUAL"
-          test "$ACTUAL" = "$EXPECTED"
+          test "$found" = "1"
           python build_cloud.py
           rm -f source-archive.b64 grill-smart-cloud-source.zip
           echo "Verified source archive and restored app files."
