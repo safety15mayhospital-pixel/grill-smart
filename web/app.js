@@ -84,11 +84,11 @@
   function totalValue() { return Math.max(0,subtotal()-discountValue()+deliveryFee()); }
 
   function switchView(view) {
-    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
+    var names={pos:"الكاشير",orders:"سجل الطلبات",kitchen:"شاشة المطبخ",menu:"الأصناف والعروض",reports:"التقارير",settings:"الإعدادات",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء",inventory:"المخزون والوصفات",purchases:"الموردون والمشتريات",shifts:"الورديات والخزينة",customers:"العملاء"};
     document.querySelectorAll("[data-view-section]").forEach(function(el){el.classList.toggle("active",el.id==="view-"+view);});
     document.querySelectorAll(".nav-link").forEach(function(el){el.classList.toggle("active",el.getAttribute("data-view")===view);});
     $("pageTitle").textContent=names[view]||"مشويات سمارت"; $("sidebar").classList.remove("open");
-    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings();
+    if(view==="orders")renderOrders(); if(view==="kitchen")renderKitchen(); if(view==="menu")renderMenu(); if(view==="reports")renderReports(); if(view==="settings")renderSettings(); if(view==="inventory")renderInventory(); if(view==="purchases")renderPurchases(); if(view==="shifts")renderShifts(); if(view==="customers")renderCustomers();
   }
 
   function renderCategories() {
@@ -412,25 +412,30 @@
   }
   function placeOrder() {
     if(!cart.length){showToast("أضف صنفًا واحدًا على الأقل.",true);return;}
+    if(!shiftOpen()){showToast("يجب فتح وردية قبل تسجيل البيع.",true);switchView("shifts");return;}
     var name=$("customerName").value.trim(),phone=$("customerPhone").value.trim();
     if(activeOrderType==="delivery"&&!phone){showToast("أدخل رقم هاتف العميل لطلب التوصيل.",true);$("customerPhone").focus();return;}
+    var plan;try{plan=saleStockPlan(cart);}catch(err){showToast(err.message,true);return;}
     var now=new Date();
-    var order={id:"ord-"+now.getTime()+"-"+Math.random().toString(36).slice(2,7),orderNo:nextOrderNo(),dayKey:dayKey(now),createdAt:now.toISOString(),orderType:activeOrderType,customerName:name,customerPhone:phone,paymentMethod:$("paymentMethod").value,notes:$("orderNotes").value.trim(),items:cart.map(function(item){return Object.assign({},item);}),subtotal:subtotal(),discount:discountValue(),deliveryFee:deliveryFee(),total:totalValue(),status:"new"};
-    state.orders.unshift(order);
-    if(!saveState()){state.orders.shift();return;}
-    currentReceiptId=order.id; renderDailyCount(); renderReceipt(order); $("receiptModal").classList.remove("hidden");
-    cart=[]; $("discountInput").value="0"; $("customerName").value=""; $("customerPhone").value=""; $("orderNotes").value=""; $("paymentMethod").value="cash"; setOrderType("takeaway"); renderCart();
-    showToast("تم حفظ الطلب رقم "+String(order.orderNo).padStart(3,"0"));
+    var order={id:"ord-"+now.getTime()+"-"+Math.random().toString(36).slice(2,7),orderNo:nextOrderNo(),dayKey:dayKey(now),createdAt:now.toISOString(),orderType:activeOrderType,customerName:name,customerPhone:phone,customerAddress:$("customerAddress")?$("customerAddress").value.trim():"",paymentMethod:$("paymentMethod").value,notes:$("orderNotes").value.trim(),items:cart.map(function(item){return Object.assign({},item);}),subtotal:subtotal(),discount:discountValue(),deliveryFee:deliveryFee(),total:totalValue(),status:"new",shiftId:shiftOpen().id,cogs:plan.cogs,stockLines:plan.stockLines,stockDeducted:plan.stockLines.length>0};
+    consumeSale(order);ensureCustomer(order);state.orders.unshift(order);
+    if(order.paymentMethod==="cash")cashMovement("sale_cash",order.total,"تحصيل طلب رقم "+order.orderNo,{reference:order.id});
+    if(!saveState()){showToast("تعذر حفظ الطلب؛ لم يتم تأكيد العملية.",true);return;}
+    currentReceiptId=order.id;renderDailyCount();renderReceipt(order);$("receiptModal").classList.remove("hidden");
+    cart=[];$("discountInput").value="0";$("customerName").value="";$("customerPhone").value="";if($("customerAddress"))$("customerAddress").value="";$("orderNotes").value="";$("paymentMethod").value="cash";setOrderType("takeaway");renderCart();
+    renderInventory();renderShifts();renderCustomers();showToast("تم حفظ الطلب رقم "+String(order.orderNo).padStart(3,"0"));
   }
   function renderDailyCount(){ $("todayOrdersCount").textContent=dailyOrders().length; }
 
   function renderOrders() {
     var status=$("orderStatusFilter").value,date=$("orderDateFilter").value;
     var filtered=state.orders.filter(function(o){return(status==="all"||o.status===status)&&(date==="all"||o.dayKey===dayKey());});
-    $("ordersResultCount").textContent=filtered.length+" طلب"; $("ordersEmpty").classList.toggle("hidden",filtered.length>0);
+    $("ordersResultCount").textContent=filtered.length+" طلب";$("ordersEmpty").classList.toggle("hidden",filtered.length>0);
     $("ordersTableBody").innerHTML=filtered.map(function(o){
       var actions='<button class="mini-btn" data-view-receipt="'+escapeHtml(o.id)+'">فاتورة</button>';
-      if(o.status!=="delivered"&&o.status!=="cancelled")actions+='<button class="mini-btn" data-next-status="'+escapeHtml(o.id)+'">تحديث</button><button class="mini-btn danger" data-cancel-order="'+escapeHtml(o.id)+'">إلغاء</button>';
+      if(o.status==="new")actions+='<button class="mini-btn danger" data-cancel-order="'+escapeHtml(o.id)+'">إلغاء</button>';
+      else if(o.status==="delivered")actions+='<button class="mini-btn danger" data-return-order="'+escapeHtml(o.id)+'">مرتجع</button>';
+      else if(o.status==="preparing"||o.status==="ready")actions+='<button class="mini-btn" data-next-status="'+escapeHtml(o.id)+'">تحديث</button>';
       return '<tr><td><span class="order-number">#'+String(o.orderNo).padStart(3,"0")+'</span></td><td>'+timeText(o.createdAt)+'<br><small>'+dateText(o.createdAt)+'</small></td><td>'+escapeHtml(o.customerName||"عميل نقدي")+'</td><td>'+orderTypeLabel(o.orderType)+'</td><td><strong>'+money(o.total)+' ج</strong></td><td>'+paymentLabel(o.paymentMethod)+'</td><td>'+statusBadge(o.status)+'</td><td><div class="row-actions">'+actions+'</div></td></tr>';
     }).join("");
   }
@@ -439,11 +444,7 @@
     var order=state.orders.find(function(o){return o.id===id;}); if(!order)return;
     order.status=nextStatus(order); saveState(); renderOrders(); renderKitchen(); renderReports(); showToast("تم تحديث حالة الطلب إلى: "+statusLabel(order.status));
   }
-  function cancelOrder(id) {
-    var order=state.orders.find(function(o){return o.id===id;}); if(!order)return;
-    if(!window.confirm("هل تريد إلغاء الطلب رقم "+String(order.orderNo).padStart(3,"0")+"؟"))return;
-    order.status="cancelled"; saveState(); renderOrders(); renderKitchen(); renderReports(); showToast("تم إلغاء الطلب.");
-  }
+  function cancelOrder(id){cancelNewOrder(id);}
   function renderKitchen() {
     var columns=[{status:"new",title:"طلبات جديدة",button:"بدء التجهيز"},{status:"preparing",title:"قيد التجهيز",button:"تم التجهيز"},{status:"ready",title:"جاهزة للتسليم",button:"تم التسليم"}];
     $("kitchenBoard").innerHTML=columns.map(function(col){
@@ -566,7 +567,7 @@
     saveState();applyCardSize();renderCart();showToast("تم حفظ الإعدادات.");
   }
   function renderAll() {
-    renderCategories();renderOfferStrip();renderProducts();renderCart();renderDailyCount();renderOrders();renderKitchen();renderMenu();renderReports();renderSettings();
+    renderCategories();renderOfferStrip();renderProducts();renderCart();renderDailyCount();renderOrders();renderKitchen();renderMenu();renderReports();renderSettings();renderInventory();renderPurchases();renderShifts();renderCustomers();
     $("firstRunNotice").classList.toggle("hidden",!!state.dismissedFirstRun); $("footerYear").textContent=new Date().getFullYear();
   }
   function updateClock(){ $("liveClock").textContent=new Date().toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}); }
@@ -588,6 +589,7 @@
     var close=event.target.closest("[data-close-modal]"); if(close){$(close.getAttribute("data-close-modal")).classList.add("hidden");return;}
   });
 
+  addAdditionalListeners();
   $("productSearch").addEventListener("input",renderProducts);
   $("discountInput").addEventListener("input",renderCart);
   $("saveOrderBtn").addEventListener("click",placeOrder);
@@ -609,7 +611,7 @@
   $("dismissNotice").addEventListener("click",function(){state.dismissedFirstRun=true;saveState();$("firstRunNotice").classList.add("hidden");});
   $("receiptModal").addEventListener("click",function(event){if(event.target===$("receiptModal"))$("receiptModal").classList.add("hidden");});
   $("productModal").addEventListener("click",function(event){if(event.target===$("productModal"))$("productModal").classList.add("hidden");});
-  window.addEventListener("storage",function(event){if(event.key===STORAGE_KEY&&event.newValue){state=loadState();renderAll();showToast("تم تحديث البيانات من تبويب آخر.");}});
+  window.addEventListener("storage",function(event){if(event.key===activeStorageKey()&&event.newValue){state=loadState(activeStorageKey());renderAll();showToast("تم تحديث البيانات من تبويب آخر.");}});
   renderAll();updateClock();setInterval(updateClock,30000);
   if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(err){console.warn("Offline cache is unavailable",err);});});}
 })();
