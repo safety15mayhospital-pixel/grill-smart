@@ -573,7 +573,7 @@
     }).join(""):'<div class="kitchen-empty">لا توجد طلبات تحتاج إلى تحضير حاليًا.</div>';
     $("prepPricingBody").innerHTML=state.products.filter(function(p){return p.active!==false;}).map(function(p){
       var c=productCostStatus(p.id),price=Number(p.price||0),profit=price-c.cost,margin=price>0?profit/price*100:0;
-      return '<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+(c.known?money(c.cost)+" ج":"—")+'</td><td>'+money(price)+' ج</td><td>'+(c.known?money(profit)+" ج":"—")+'</td><td>'+(c.known?money(margin)+"%":"—")+'</td><td>'+(c.known?'<span class="status-pill status-ready">مكتملة</span>':'<span class="status-pill status-cancelled">'+escapeHtml(c.reason)+'</span>')+'</td></tr>';
+      return '<tr><td><b>'+escapeHtml(p.name)+'</b></td><td>'+(c.known?money(c.cost)+" ج":"—")+'</td><td>'+money(price)+' ج</td><td>'+(c.known?money(profit)+" ج":"—")+'</td><td>'+(c.known?money(margin)+"%":"—")+'</td><td>'+(c.known?'<span class="status-pill status-ready">مكتملة</span>':'<span class="status-pill status-cancelled">غير مكتملة — '+escapeHtml(c.reason)+'</span>')+'</td></tr>';
     }).join("");
   }
   function renderMenu() {
@@ -648,7 +648,7 @@
   function openWhatsApp(order,message) {
     if(!order)return;
     var phone=whatsappPhone(order.customerPhone);
-    var url="https://wa.me/"+(phone?encodeURIComponent(phone):"")+"?text="+encodeURIComponent(message);
+    var url="https://web.whatsapp.com/send"+(phone?"?phone="+encodeURIComponent(phone):"?")+" &text="+encodeURIComponent(message);
     // Use a real anchor click inside the user's click gesture; window.open with noopener can return null even when it opens.
     var link=document.createElement("a");
     link.href=url;link.target="_blank";link.rel="noopener noreferrer";
