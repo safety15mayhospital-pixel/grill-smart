@@ -13,7 +13,8 @@ module.exports = defineConfig({
     trace: "retain-on-failure"
   },
   webServer: {
-    command: "python -m http.server 4173 --directory web",
+    command: "python -m http.server 4173 --directory .",
+    cwd: __dirname,
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 30000
