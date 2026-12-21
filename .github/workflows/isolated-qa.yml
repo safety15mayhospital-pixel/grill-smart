@@ -31,8 +31,13 @@ jobs:
           SNAPSHOT="84dbc701deea29587d2862f71330e8b435f47eb4"
           : > source-archive.b64
           for n in $(seq -w 1 14); do
-            path="$SNAPSHOT:source.part$n"
-            git show "$path" >> source-archive.b64
+            if [ "$n" = "03" ]; then
+              git show "$SNAPSHOT:repair03.part1" >> source-archive.b64
+              git show "$SNAPSHOT:repair03.part2" >> source-archive.b64
+            else
+              path="$SNAPSHOT:source.part$n"
+              git show "$path" >> source-archive.b64
+            fi
           done
           base64 --decode source-archive.b64 > grill-smart-cloud-source.zip
           ACTUAL="$(sha256sum grill-smart-cloud-source.zip | awk '{print $1}')"
