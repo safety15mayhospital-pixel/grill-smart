@@ -497,7 +497,7 @@
     var netProfit=grossProfit-expenses;
     var delivery=sales.filter(function(o){return o.status!=="returned";}).reduce(function(sum,o){return sum+Number(o.deliveryFee||0);},0);
     var cancelled=today.filter(function(o){return o.status==="cancelled";}).length;
-    var returned=today.filter(function(o){return o.status==="returned";}).length;
+    var returned=returns.length;
     var inventoryValue=state.inventory.reduce(function(sum,i){return sum+Number(i.stock||0)*Number(i.unitCost||0);},0);
     var liveSales=sales.filter(function(o){return o.status!=="returned";});
     var avg=liveSales.length?liveSales.reduce(function(sum,o){return sum+Number(o.total||0);},0)/liveSales.length:0;
@@ -583,7 +583,7 @@
     reader.onload=function(){
       try{
         var parsed=JSON.parse(String(reader.result||"")),recovered=parsed.state||parsed;
-        if(parsed.mode&&parsed.mode!==(isTestMode?"test":"live"))throw new Error("backup mode mismatch");
+        if(parsed.mode&&parsed.mode!==(isTestMode?"test":"live"))throw new Error("backup mode mismatch");if(!parsed.mode&&isTestMode)throw new Error("legacy backups can only be restored to live data");
         if(!recovered||(recovered.version!==1&&recovered.version!==2)||!Array.isArray(recovered.products)||!Array.isArray(recovered.orders)||!recovered.settings)throw new Error("invalid");
         var defaults=freshState();["products","orders","inventory","stockMovements","recipes","suppliers","purchases","treasuryMovements","shifts","customers","salesReturns"].forEach(function(k){if(!Array.isArray(recovered[k]))recovered[k]=defaults[k];});
         recovered.settings=Object.assign(defaults.settings,recovered.settings||{});recovered.version=2;
