@@ -257,13 +257,23 @@
     $("recipesTableBody").innerHTML=state.recipes.map(function(r){
       var p=state.products.find(function(x){return x.id===r.productId;});
       var parts=r.lines.map(function(l){var x=inv(l.inventoryId);return (x?escapeHtml(x.name):"خامة غير موجودة")+" × "+l.qty;}).join("، ");
-      return '<tr><td>'+escapeHtml(p?p.name:"صنف محذوف")+'</td><td>'+parts+'</td><td>'+money(recipeCost(r))+' ج</td><td><button class="mini-btn danger" data-delete-recipe="'+escapeHtml(r.productId)+'">حذف</button></td></tr>';
+      return '<tr><td>'+escapeHtml(p?p.name:"صنف محذوف")+'</td><td>'+parts+'</td><td>'+money(recipeCost(r))+' ج</td><td><button class="mini-btn" data-edit-recipe="'+escapeHtml(r.productId)+'">تعديل</button> <button class="mini-btn danger" data-delete-recipe="'+escapeHtml(r.productId)+'">حذف</button></td></tr>';
     }).join("");
   }
-  function addRecipeRow(){
+  function addRecipeRow(component){
     var row=document.createElement("div");row.className="recipe-line";
-    row.innerHTML='<select class="recipe-inventory" required><option value="">اختر خامة</option>'+state.inventory.map(function(x){return '<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>';}).join("")+'</select><input class="recipe-qty" type="number" min=".001" step=".001" required placeholder="الكمية"><button class="mini-btn danger" type="button" data-remove-line>حذف</button>';
+    row.innerHTML='<select class="recipe-inventory" required><option value="">اختر خامة</option>'+state.inventory.map(function(x){return '<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+' ('+escapeHtml(x.unit)+')</option>';}).join("")+'</select><input class="recipe-qty" type="number" min=".001" step=".001" required placeholder="الكمية"><button class="mini-btn danger" type="button" data-remove-line>حذف</button>';
     $("recipeLines").appendChild(row);
+    if(component){row.querySelector(".recipe-inventory").value=component.inventoryId;row.querySelector(".recipe-qty").value=component.qty;}
+  }
+  function editRecipe(productId){
+    var recipe=recipeFor(productId);
+    $("recipeProduct").value=productId;
+    $("recipeLines").innerHTML="";
+    if(recipe&&recipe.lines.length){recipe.lines.forEach(function(line){addRecipeRow(line);});}
+    else addRecipeRow();
+    $("recipeForm").scrollIntoView({behavior:"smooth",block:"center"});
+    showToast(recipe?"تم تحميل الوصفة للتعديل.":"الصنف ليس له وصفة بعد.");
   }
   function renderSuppliers(){
     var opts='<option value="">اختر المورد</option>'+state.suppliers.map(function(s){return '<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.name)+'</option>';}).join("");
@@ -382,9 +392,10 @@
       var map={};lines.forEach(function(l){map[l.inventoryId]=(map[l.inventoryId]||0)+l.qty;});
       var recipe=recipeFor(productId);if(!recipe){recipe={id:uid("rec"),productId:productId,lines:[]};state.recipes.push(recipe);}
       recipe.lines=Object.keys(map).map(function(id){return {inventoryId:id,qty:map[id]};});
-      saveState();$("recipeLines").innerHTML="";addRecipeRow();renderInventory();showToast("تم حفظ الوصفة وتكلفتها "+money(recipeCost(recipe))+" ج.");
+      saveState();$("recipeLines").innerHTML="";recipe.lines.forEach(function(line){addRecipeRow(line);});renderInventory();showToast("تم حفظ الوصفة وتكلفتها "+money(recipeCost(recipe))+" ج.");
     });
-    $("addRecipeLineBtn").addEventListener("click",addRecipeRow);
+    $("addRecipeLineBtn").addEventListener("click",function(){addRecipeRow();});
+    $("recipeProduct").addEventListener("change",function(){var id=$("recipeProduct").value;if(!id){$("recipeLines").innerHTML="";addRecipeRow();return;}var recipe=recipeFor(id);$("recipeLines").innerHTML="";if(recipe&&recipe.lines.length)recipe.lines.forEach(function(line){addRecipeRow(line);});else addRecipeRow();});
     $("supplierForm").addEventListener("submit",function(e){
       e.preventDefault();var id=$("supplierId").value,s=state.suppliers.find(function(x){return x.id===id;});
       if(!s){s={id:uid("sup"),balance:0};state.suppliers.push(s);}
@@ -635,6 +646,7 @@
     var cancel=event.target.closest("[data-cancel-order]"); if(cancel){cancelOrder(cancel.getAttribute("data-cancel-order"));return;}
     var returned=event.target.closest("[data-return-order]"); if(returned){returnOrder(returned.getAttribute("data-return-order"));return;}
     var editInv=event.target.closest("[data-edit-inventory]"); if(editInv){var x=inv(editInv.getAttribute("data-edit-inventory"));if(x){$("inventoryId").value=x.id;$("inventoryName").value=x.name;$("inventoryUnit").value=x.unit;$("inventoryStock").value=x.stock;$("inventoryMin").value=x.minStock;$("inventoryCost").value=x.unitCost;$("inventoryFormTitle").textContent="تعديل خامة";}return;}
+    var editRecipeButton=event.target.closest("[data-edit-recipe]"); if(editRecipeButton){editRecipe(editRecipeButton.getAttribute("data-edit-recipe"));return;}
     var delRecipe=event.target.closest("[data-delete-recipe]"); if(delRecipe){state.recipes=state.recipes.filter(function(x){return x.productId!==delRecipe.getAttribute("data-delete-recipe");});saveState();renderInventory();return;}
     var removeLine=event.target.closest("[data-remove-line]"); if(removeLine){removeLine.closest(".recipe-line,.purchase-line").remove();updatePurchaseTotal();return;}
     var editSupplier=event.target.closest("[data-edit-supplier]"); if(editSupplier){var supplier=state.suppliers.find(function(x){return x.id===editSupplier.getAttribute("data-edit-supplier");});if(supplier){$("supplierId").value=supplier.id;$("supplierName").value=supplier.name;$("supplierPhone").value=supplier.phone||"";$("supplierAddress").value=supplier.address||"";}return;}

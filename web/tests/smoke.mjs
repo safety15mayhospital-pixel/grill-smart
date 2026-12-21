@@ -3,10 +3,22 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 
-const server = spawn("python3", ["-m", "http.server", "4173", "--directory", "web"], { stdio: "ignore" });
+const server = spawn("python3", ["-m", "http.server", "4173", "--directory", "web"], { stdio: ["ignore", "ignore", "pipe"] });
 let browser;
+let serverError = "";
+server.stderr.setEncoding("utf8");
+server.stderr.on("data", chunk => { serverError += chunk; });
 try {
-  await delay(1200);
+  let ready = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (server.exitCode !== null) throw new Error("تعذر تشغيل خادم الاختبار: " + serverError);
+    try {
+      const response = await fetch("http://127.0.0.1:4173/");
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(200);
+  }
+  if (!ready) throw new Error("خادم الاختبار لم يصبح جاهزًا خلال 10 ثوانٍ. " + serverError);
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ acceptDownloads: true });
   const errors = [];
