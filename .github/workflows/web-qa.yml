@@ -1,5 +1,8 @@
 name: Grill Smart WEB 2 QA
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feat/grill-smart-inventory-finance-20261221
