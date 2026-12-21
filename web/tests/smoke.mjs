@@ -28,9 +28,8 @@ try {
   await page.locator('[data-close-modal="receiptModal"]').first().click();
   await page.locator('[data-view="orders"]').click();
   await page.locator("#ordersTableBody tr").first().waitFor();
-  const cancelDialog = page.waitForEvent("dialog");
+  page.once("dialog", dialog => dialog.accept());
   await page.locator("#ordersTableBody [data-cancel-order]").first().click();
-  (await cancelDialog).accept();
   await page.locator('[data-view="reports"]').click();
   await page.locator("#accountingStatement").waitFor();
   const backupPromise = page.waitForEvent("download");
