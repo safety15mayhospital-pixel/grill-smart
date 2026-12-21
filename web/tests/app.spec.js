@@ -8,7 +8,7 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
     if (message.type() === "error") consoleErrors.push(message.text());
   });
   page.on("pageerror", error => pageErrors.push(error.message));
-  page.on("dialog", dialog => { if (dialog.type() === "prompt") dialog.accept("100"); else dialog.accept(); });
+  page.on("dialog", dialog => { if (dialog.type() === "prompt") dialog.accept(dialog.message().includes("كمية المرتجع") ? "0.5" : "100"); else dialog.accept(); });
 
   await page.goto("/");
   await expect(page.locator("#pageTitle")).toHaveText("الكاشير");
@@ -85,7 +85,6 @@ test("restaurant workflows, accounting, test-data isolation and persistence", as
   await page.locator("#treasuryForm button[type=submit]").click();
   await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("390.00");
   await page.locator('[data-view="purchases"]').click();
-  page.once("dialog", dialog => dialog.accept("0.5"));
   await page.locator("#purchasesTableBody [data-return-purchase]").click();
   await expect(page.locator("#suppliersTableBody tr").filter({ hasText: "مورد تجريبي" }).locator("td").nth(2)).toContainText("290.00");
   await page.locator('[data-view="shifts"]').click();
