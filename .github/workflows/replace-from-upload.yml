@@ -1,0 +1,98 @@
+name: Replace Grill Smart from uploaded V18 ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      archive_path:
+        description: "Repository path of the uploaded clean ZIP"
+        required: true
+        default: "grill-smart-v18-upload-clean.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: replace-grill-smart-v18
+  cancel-in-progress: false
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Safely extract and validate archive
+        id: extract
+        env:
+          ZIP_PATH: ${{ inputs.archive_path }}
+        run: |
+          set -euo pipefail
+          test -f "$ZIP_PATH"
+          python - <<'PY'
+          import os
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path(os.environ["ZIP_PATH"])
+          target = pathlib.Path(os.environ["RUNNER_TEMP"]) / "grill-smart-v18"
+          target.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  path = pathlib.PurePosixPath(info.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path in archive: {info.filename}")
+                  if any(part in {".git", "__pycache__"} for part in path.parts):
+                      continue
+                  if pathlib.Path(path.name).suffix.lower() in {".db", ".sqlite", ".sqlite3", ".pyc"}:
+                      continue
+                  destination = target.joinpath(*path.parts)
+                  if info.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(info) as src, destination.open("wb") as dst:
+                          dst.write(src.read())
+
+          source = target / "grill-smart"
+          required = [
+              source / "server.py",
+              source / "static" / "app.js",
+              source / "templates" / "index.html",
+              source / "tests" / "smoke_test.py",
+          ]
+          missing = [str(p) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Archive layout is invalid; missing: " + ", ".join(missing))
+          print(f"source_dir={source}")
+          PY
+          echo "source_dir=$RUNNER_TEMP/grill-smart-v18/grill-smart" >> "$GITHUB_OUTPUT"
+
+      - name: Run smoke tests before changing repository
+        run: |
+          set -euo pipefail
+          cd "${{ steps.extract.outputs.source_dir }}"
+          python tests/smoke_test.py
+
+      - name: Replace tracked project files
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude='.git/' --exclude='.github/' "${{ steps.extract.outputs.source_dir }}/" "$GITHUB_WORKSPACE/"
+          rm -f "${{ inputs.archive_path }}"
+          if find . -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.pyc' \) -print -quit | grep -q .; then
+            echo "Unexpected database or compiled Python file found after extraction."
+            exit 1
+          fi
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No file changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Replace Grill Smart with V18 Python local server"
+          git push origin HEAD:main
