@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#173a35">
   <meta name="description" content="مشويات سمارت - نظام ويب لإدارة الكاشير والطلبات والمطبخ.">
   <title>مشويات سمارت | إدارة المطعم</title>
-  <link rel="manifest" href="./manifest.webmanifest?build=20261222-06">
-  <link rel="stylesheet" href="./styles.css?build=20261222-06">
+  <link rel="manifest" href="./manifest.webmanifest?build=20261222-07">
+  <link rel="stylesheet" href="./styles.css?build=20261222-07">
 </head>
 <body>
   <div class="app-shell">
@@ -25,6 +25,7 @@
         <button class="nav-link" data-view="prep"><span class="nav-icon">🍢</span> صفحة التحضير</button>
         <button class="nav-link" data-view="menu"><span class="nav-icon">☷</span> الأصناف والعروض <kbd>4</kbd></button>
         <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span> المخزون والخامات</button>
+        <button class="nav-link" data-view="waste"><span class="nav-icon">🗑️</span> التوالف والخسائر</button>
         <button class="nav-link" data-view="recipes"><span class="nav-icon">📋</span> وصفات الأصناف</button>
         <button class="nav-link" data-view="purchases"><span class="nav-icon">🧾</span> الموردون والمشتريات</button>
         <button class="nav-link" data-view="shifts"><span class="nav-icon">▣</span> الورديات والخزينة</button>
@@ -159,6 +160,77 @@
           <div class="table-card module-table"><div class="card-title-row"><h3>دفعات المخزون والصلاحية</h3><span class="muted-text">تنبيه للدفعات المنتهية أو التي تنتهي خلال 7 أيام</span></div><div class="table-scroll"><table><thead><tr><th>الخامة / المورد</th><th>تاريخ الصلاحية</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody id="expiryBatchesBody"></tbody></table></div></div><div class="table-card module-table"><div class="card-title-row"><h3>سجل حركات المخزون</h3><button class="btn btn-outline btn-small" id="exportStockCsvBtn">تصدير الحركات CSV</button></div><div class="table-scroll"><table><thead><tr><th>التاريخ</th><th>الخامة</th><th>نوع الحركة</th><th>الكمية</th><th>الرصيد بعد الحركة</th><th>المرجع / الملاحظات</th></tr></thead><tbody id="stockMovementsBody"></tbody></table></div></div>
         </section>
 
+        <section class="view-section" id="view-waste" data-view-section>
+          <div class="section-heading">
+            <div><p class="eyebrow">متابعة الهالك والتالف</p><h2>التوالف والخسائر</h2><p>سجّل أي خامة تالفة، واحسب قيمتها تلقائيًا مع خصم الكمية من رصيد المخزون.</p></div>
+          </div>
+          <div class="report-cards waste-stats">
+            <div class="report-card"><span>إجمالي الخسائر (ج.م)</span><strong id="wasteTotalLoss">0.00 ج.م</strong><small>إجمالي قيمة كل حالات الهالك المسجلة</small></div>
+            <div class="report-card"><span>عدد حالات الهالك</span><strong id="wasteRecordCount">0</strong><small>عدد السجلات المسجلة</small></div>
+            <div class="report-card"><span>خسائر اليوم</span><strong id="wasteTodayLoss">0.00 ج.م</strong><small>قيمة الخسائر المسجلة اليوم</small></div>
+            <div class="report-card"><span>أعلى خامة خسارة</span><strong id="wasteHighestItem">—</strong><small id="wasteHighestValue">0.00 ج.م</small></div>
+          </div>
+          <div class="module-grid waste-layout">
+            <form class="settings-card module-card waste-form" id="wasteForm">
+              <h3>تسجيل تالف / خسارة جديدة</h3>
+              <label>الخامة
+                <select id="wasteInventory" required><option value="">اختر خامة</option></select>
+              </label>
+              <div class="two-fields">
+                <label>الكمية التالفة<input id="wasteQty" type="number" min="0.001" step="0.001" required placeholder="0.000"></label>
+                <label>سبب التلف / الخسارة
+                  <select id="wasteReason" required>
+                    <option value="expiry">انتهاء صلاحية</option>
+                    <option value="storage">تلف تخزين / تبريد</option>
+                    <option value="prep">حرق / خطأ تجهيز</option>
+                    <option value="spill">انسكاب / كسر</option>
+                    <option value="customer_return">مرتجع عميل غير صالح</option>
+                    <option value="inventory_diff">فرق جرد / عجز</option>
+                    <option value="other">أخرى</option>
+                  </select>
+                </label>
+              </div>
+              <label>ملاحظة إضافية<textarea id="wasteNotes" rows="3" maxlength="240" placeholder="تفاصيل الحالة أو سبب التلف (اختياري)"></textarea></label>
+              <div class="waste-preview">
+                <div><span>تكلفة الوحدة</span><strong id="wasteUnitCost">0.00 ج.م</strong></div>
+                <div><span>الخسارة التقديرية</span><strong id="wasteEstimatedCost">0.00 ج.م</strong></div>
+              </div>
+              <p class="waste-stock-note" id="wasteAvailableStock">الرصيد الحالي: —</p>
+              <p class="waste-recorder" id="wasteRecordedBy">المسجّل: مدير النظام</p>
+              <button class="btn btn-primary" type="submit">حفظ وخصم من المخزون</button>
+            </form>
+            <div class="table-card module-table waste-history-card">
+              <div class="card-title-row"><h3>سجل التوالف والخسائر</h3><span class="muted-text" id="wasteResultsCount">0 سجل</span></div>
+              <div class="waste-toolbar">
+                <div class="waste-filter-tabs" id="wasteFilters" aria-label="فلترة سجل الخسائر">
+                  <button type="button" class="active" data-waste-filter="all">الكل</button>
+                  <button type="button" data-waste-filter="today">اليوم</button>
+                  <button type="button" data-waste-filter="7days">آخر 7 أيام</button>
+                  <button type="button" data-waste-filter="expiry">انتهاء صلاحية</button>
+                  <button type="button" data-waste-filter="storage">تلف تخزين</button>
+                  <button type="button" data-waste-filter="prep">حرق / تجهيز</button>
+                </div>
+                <label class="waste-search"><span>⌕</span><input id="wasteSearch" type="search" placeholder="ابحث بالخامة أو السبب أو المسجّل..." autocomplete="off"></label>
+              </div>
+              <div class="table-scroll">
+                <table class="waste-table">
+                  <thead id="wasteTableHead"><tr>
+                    <th><button type="button" data-waste-sort="createdAt">التاريخ ↕</button></th>
+                    <th><button type="button" data-waste-sort="itemName">الخامة ↕</button></th>
+                    <th><button type="button" data-waste-sort="qty">الكمية ↕</button></th>
+                    <th><button type="button" data-waste-sort="unitCost">تكلفة الوحدة ↕</button></th>
+                    <th><button type="button" data-waste-sort="cost">إجمالي الخسارة ↕</button></th>
+                    <th><button type="button" data-waste-sort="reason">السبب / الملاحظة ↕</button></th>
+                    <th><button type="button" data-waste-sort="responsible">المسجّل ↕</button></th>
+                  </tr></thead>
+                  <tbody id="wasteTableBody"></tbody>
+                </table>
+              </div>
+              <div class="table-empty hidden" id="wasteEmpty">لا توجد حالات هالك مطابقة للفلتر الحالي.</div>
+            </div>
+          </div>
+        </section>
+
         <section class="view-section" id="view-purchases" data-view-section>
           <div class="section-heading"><div><p class="eyebrow">التوريد والحسابات الدائنة</p><h2>الموردون والمشتريات</h2><p>فواتير شراء الخامات نقدًا أو آجلًا، ومتابعة أرصدة الموردين.</p></div></div>
           <div class="module-grid">
@@ -257,6 +329,6 @@
     </div>
   </div>
   <div class="toast hidden" id="toast" role="status"></div>
-  <script src="./app.js?build=20261222-06" defer></script>
+  <script src="./app.js?build=20261222-07" defer></script>
 </body>
 </html>
