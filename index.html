@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#173a35">
   <meta name="description" content="مشويات سمارت - نظام ويب لإدارة الكاشير والطلبات والمطبخ.">
@@ -269,6 +269,24 @@ html, body { max-width: 100%; overflow-x: clip; }
 @media(max-width:1050px){.waste-layout{grid-template-columns:1fr}}
 @media(max-width:650px){.waste-form .two-fields{grid-template-columns:1fr}.waste-preview strong{font-size:15px}.waste-filter-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.waste-filter-tabs button{flex:0 0 auto}.waste-search{max-width:none}}
 
+    .product-photo{display:block;position:relative;width:100%;height:118px;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#edf4ef,#e4ece6);margin-bottom:11px}
+    .product-photo img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .25s}
+    .product-card:hover .product-photo img{transform:scale(1.04)}
+    .product-photo-fallback{display:none;position:absolute;inset:0;place-items:center;font-size:38px;color:#527367}
+    .product-photo.no-image .product-photo-fallback,.product-photo.image-failed .product-photo-fallback{display:grid}
+    .menu-product-thumb{width:58px;height:44px;object-fit:cover;border-radius:8px;display:block}
+    .menu-product-fallback{display:grid;place-items:center;background:#edf4f0;font-size:22px}
+    .menu-catalog-note{background:#fff8ec;border:1px solid #f1dfc7;color:#80623c;border-radius:11px;padding:11px 14px;margin:-8px 0 14px;font-size:11px}
+    .product-image-tools{display:grid;gap:9px;background:#f8faf8;border:1px solid #e6ede8;border-radius:11px;padding:11px}
+    .product-image-tools label{margin:0!important}
+    .product-image-tools input[type=file],.product-image-tools input[type=url]{border:1px solid #e3eae6;border-radius:8px;background:#fff;padding:9px;width:100%;font-size:11px}
+    .product-image-preview{height:150px;border:1px dashed #cbd9d0;border-radius:10px;background:#f1f6f2;display:grid;place-items:center;overflow:hidden;color:#789087;font-size:12px}
+    .product-image-preview img{width:100%;height:100%;object-fit:contain}
+    .product-image-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .product-image-actions small{font-size:10px;color:#829188;line-height:1.6}
+    .card-compact .product-photo{height:84px}
+    .card-large .product-photo{height:142px}
+    @media(max-width:650px){.product-photo{height:112px}.product-image-preview{height:125px}.product-image-actions{align-items:flex-start;flex-direction:column}.heading-actions{width:100%}.heading-actions .btn{flex:1}}
   </style>
 </head>
 <body>
@@ -375,9 +393,10 @@ html, body { max-width: 100%; overflow-x: clip; }
         </section>
 
         <section class="view-section" id="view-menu" data-view-section>
-          <div class="section-heading"><div><p class="eyebrow">إدارة قائمة المطعم</p><h2>الأصناف والعروض</h2><p>عدّل قائمة الطعام والأسعار، وأضف سعر عرض للصنف عند الحاجة.</p></div><button class="btn btn-primary" id="addProductBtn">＋ إضافة صنف جديد</button></div>
+          <div class="section-heading"><div><p class="eyebrow">إدارة قائمة المطعم</p><h2>الأصناف والعروض</h2><p>وجبات جاهزة بوصفاتها، عروض عائلية، وصور عالية الجودة لكل صنف.</p></div><div class="heading-actions"><button class="btn btn-outline" id="addReadyMenuBtn">＋ إضافة الوجبات والعروض الجاهزة</button><button class="btn btn-primary" id="addProductBtn">＋ إضافة صنف جديد</button></div></div>
+          <div class="menu-catalog-note">الوجبات والعروض الجاهزة تُضاف بوصفاتها وتُخصم خاماتها من المخزون عند البيع. الأسعار الافتراضية مقترحة وقابلة للتعديل.</div>
           <div class="menu-summary" id="menuSummary"></div>
-          <div class="table-card"><div class="table-scroll"><table><thead><tr><th>الصنف</th><th>القسم</th><th>السعر</th><th>سعر العرض</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="menuTableBody"></tbody></table></div><div class="table-empty hidden" id="menuEmpty">لا توجد أصناف. أضف أول صنف للقائمة.</div></div>
+          <div class="table-card"><div class="table-scroll"><table><thead><tr><th>الصورة</th><th>الصنف</th><th>القسم</th><th>السعر</th><th>سعر العرض</th><th>النوع</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody id="menuTableBody"></tbody></table></div><div class="table-empty hidden" id="menuEmpty">لا توجد أصناف. أضف أول صنف للقائمة.</div></div>
         </section>
 
 
@@ -582,8 +601,9 @@ html, body { max-width: 100%; overflow-x: clip; }
         <input id="productId" type="hidden">
         <label>اسم الصنف<input id="productName" type="text" required maxlength="70" placeholder="مثال: وجبة كفتة"></label>
         <div class="two-fields"><label>القسم<input id="productCategory" type="text" list="categorySuggestions" required maxlength="35" placeholder="مشويات"></label><label>وحدة البيع<input id="productUnit" type="text" maxlength="20" value="وجبة"></label></div>
-        <datalist id="categorySuggestions"><option value="مشويات"><option value="وجبات"><option value="فراخ"><option value="سندوتشات"><option value="إضافات"><option value="مشروبات"></datalist>
+        <datalist id="categorySuggestions"><option value="مشويات"><option value="وجبات"><option value="فراخ"><option value="سندوتشات"><option value="إضافات"><option value="مشروبات"><option value="عروض"></datalist>
         <div class="two-fields"><label>السعر الأساسي (جنيه)<input id="productPrice" type="number" min="0.01" step="0.01" required></label><label>سعر العرض (اختياري)<input id="productOfferPrice" type="number" min="0" step="0.01" placeholder="اتركه فارغًا بدون عرض"></label></div>
+        <div class="product-image-tools"><label>رفع صورة من الجهاز<input id="productImageFile" type="file" accept="image/jpeg,image/png,image/webp"></label><label>أو رابط صورة مباشر<input id="productImageUrl" type="url" placeholder="https://..."></label><div class="product-image-preview" id="productImagePreview"><img id="productImagePreviewImg" class="hidden" alt="معاينة صورة الصنف"><span id="productImagePreviewFallback">📷 معاينة الصورة</span></div><div class="product-image-actions"><small>يتم ضغط الصورة وحفظها على هذا الجهاز للعمل دون إنترنت.</small><button class="mini-btn" type="button" id="removeProductImageBtn">إزالة الصورة</button></div></div>
         <label class="checkbox-label"><input id="productActive" type="checkbox" checked> الصنف متاح للبيع</label>
         <div class="modal-actions"><button class="btn btn-primary" type="submit">حفظ الصنف</button><button class="btn btn-outline" type="button" data-close-modal="productModal">إلغاء</button></div>
       </form>
@@ -603,23 +623,63 @@ html, body { max-width: 100%; overflow-x: clip; }
   var cart = [];
   var currentReceiptId = null;
   var toastTimer = null;
+  var pendingProductImage = "";
+  var productImageCleared = false;
   var activeWasteFilter = "all";
   var activeWasteSort = {key:"createdAt",direction:"desc"};
 
   var DEFAULT_PRODUCTS = [
-    {id:"g001",name:"وجبة كفتة مشوية",category:"وجبات",unit:"وجبة",price:120,offerPrice:null,active:true,emoji:"🍢"},
-    {id:"g002",name:"وجبة شيش طاووق",category:"وجبات",unit:"وجبة",price:135,offerPrice:null,active:true,emoji:"🍗"},
-    {id:"g003",name:"ربع فرخة مشوية",category:"فراخ",unit:"وجبة",price:110,offerPrice:null,active:true,emoji:"🍗"},
-    {id:"g004",name:"نصف فرخة مشوية",category:"فراخ",unit:"وجبة",price:205,offerPrice:null,active:true,emoji:"🍗"},
-    {id:"g005",name:"فرخة مشوية كاملة",category:"فراخ",unit:"فرخة",price:390,offerPrice:null,active:true,emoji:"🔥"},
-    {id:"g006",name:"كفتة ساندوتش",category:"سندوتشات",unit:"ساندوتش",price:65,offerPrice:null,active:true,emoji:"🥙"},
-    {id:"g007",name:"شيش طاووق ساندوتش",category:"سندوتشات",unit:"ساندوتش",price:75,offerPrice:null,active:true,emoji:"🥙"},
+    {id:"g001",name:"وجبة كفتة مشوية",category:"وجبات",unit:"وجبة",price:120,offerPrice:null,active:true,emoji:"🍢",imageUrl:"https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g002",name:"وجبة شيش طاووق",category:"وجبات",unit:"وجبة",price:135,offerPrice:null,active:true,emoji:"🍗",imageUrl:"https://images.unsplash.com/photo-1755438538504-97119f066871?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g003",name:"ربع فرخة مشوية",category:"فراخ",unit:"وجبة",price:110,offerPrice:null,active:true,emoji:"🍗",imageUrl:"https://images.unsplash.com/photo-1757715378233-9c849d3416ea?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g004",name:"نصف فرخة مشوية",category:"فراخ",unit:"وجبة",price:205,offerPrice:null,active:true,emoji:"🍗",imageUrl:"https://images.unsplash.com/photo-1757715378233-9c849d3416ea?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g005",name:"فرخة مشوية كاملة",category:"فراخ",unit:"فرخة",price:390,offerPrice:null,active:true,emoji:"🔥",imageUrl:"https://images.unsplash.com/photo-1757715378233-9c849d3416ea?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g006",name:"كفتة ساندوتش",category:"سندوتشات",unit:"ساندوتش",price:65,offerPrice:null,active:true,emoji:"🥙",imageUrl:"https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g007",name:"شيش طاووق ساندوتش",category:"سندوتشات",unit:"ساندوتش",price:75,offerPrice:null,active:true,emoji:"🥙",imageUrl:"https://images.unsplash.com/photo-1755438538504-97119f066871?auto=format&fit=crop&w=1000&q=85"},
     {id:"g008",name:"أرز بسمتي",category:"إضافات",unit:"طبق",price:35,offerPrice:null,active:true,emoji:"🍚"},
     {id:"g009",name:"طحينة",category:"إضافات",unit:"علبة",price:15,offerPrice:null,active:true,emoji:"🥣"},
     {id:"g010",name:"سلطة خضراء",category:"إضافات",unit:"طبق",price:25,offerPrice:null,active:true,emoji:"🥗"},
     {id:"g011",name:"مياه معدنية",category:"مشروبات",unit:"زجاجة",price:12,offerPrice:null,active:true,emoji:"💧"},
     {id:"g012",name:"كانز",category:"مشروبات",unit:"علبة",price:20,offerPrice:null,active:true,emoji:"🥤"}
   ];
+
+  var READY_MENU_PRODUCTS = [
+    {id:"g013",name:"وجبة ميكس جريل",category:"وجبات",unit:"وجبة",price:220,offerPrice:199,active:true,kind:"meal",emoji:"🍖",imageUrl:"https://images.unsplash.com/photo-1763647818263-62a9256f097c?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g014",name:"وجبة كفتة كومبو",category:"وجبات",unit:"وجبة",price:145,offerPrice:129,active:true,kind:"meal",emoji:"🍢",imageUrl:"https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g015",name:"وجبة شيش طاووق كومبو",category:"وجبات",unit:"وجبة",price:155,offerPrice:139,active:true,kind:"meal",emoji:"🍗",imageUrl:"https://images.unsplash.com/photo-1755438538504-97119f066871?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g016",name:"وجبة نصف فرخة كومبو",category:"فراخ",unit:"وجبة",price:230,offerPrice:209,active:true,kind:"meal",emoji:"🍗",imageUrl:"https://images.unsplash.com/photo-1757715378233-9c849d3416ea?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g017",name:"وجبة عائلية 4 أفراد",category:"وجبات",unit:"وجبة عائلية",price:620,offerPrice:569,active:true,kind:"meal",emoji:"🍽️",imageUrl:"https://images.unsplash.com/photo-1781332146555-5507a0fc9bc9?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g018",name:"عرض 2 ساندوتش كفتة",category:"عروض",unit:"عرض",price:140,offerPrice:119,active:true,kind:"offer",emoji:"🥙",imageUrl:"https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=1000&q=85"},
+    {id:"g019",name:"عرض الصحاب ميكس جريل",category:"عروض",unit:"عرض",price:420,offerPrice:379,active:true,kind:"offer",emoji:"🔥",imageUrl:"https://images.unsplash.com/photo-1763647818263-62a9256f097c?auto=format&fit=crop&w=1000&q=85"}
+  ];
+  var READY_MENU_RECIPES = [
+    ["g013",[["raw-beef",.15],["raw-chicken",.15],["raw-rice",.18],["raw-tahini",.04],["raw-tomato",.05],["raw-cucumber",.03],["raw-onion",.02],["raw-spices",.015],["raw-charcoal",.04],["raw-bread",1]]],
+    ["g014",[["raw-beef",.25],["raw-rice",.18],["raw-tahini",.04],["raw-tomato",.05],["raw-cucumber",.03],["raw-onion",.02],["raw-spices",.01],["raw-charcoal",.025]]],
+    ["g015",[["raw-chicken",.22],["raw-rice",.18],["raw-yogurt",.03],["raw-tahini",.03],["raw-tomato",.05],["raw-cucumber",.03],["raw-spices",.01],["raw-oil",.01],["raw-charcoal",.025]]],
+    ["g016",[["raw-whole-chicken",.5],["raw-rice",.25],["raw-tahini",.04],["raw-tomato",.06],["raw-cucumber",.04],["raw-onion",.02],["raw-parsley",.005],["raw-spices",.025],["raw-charcoal",.05]]],
+    ["g017",[["raw-whole-chicken",1],["raw-beef",.3],["raw-chicken",.2],["raw-rice",.6],["raw-tahini",.15],["raw-tomato",.2],["raw-cucumber",.15],["raw-onion",.1],["raw-parsley",.02],["raw-bread",4],["raw-spices",.08],["raw-charcoal",.14]]],
+    ["g018",[["raw-beef",.3],["raw-bread",2],["raw-onion",.04],["raw-spices",.016],["raw-charcoal",.02]]],
+    ["g019",[["raw-beef",.4],["raw-chicken",.3],["raw-rice",.45],["raw-tahini",.12],["raw-tomato",.15],["raw-cucumber",.12],["raw-onion",.08],["raw-parsley",.015],["raw-bread",3],["raw-spices",.04],["raw-charcoal",.1]]]
+  ];
+  function seedReadyMenuCatalog(force) {
+    if(isTestMode || (state.readyMenuCatalogSeeded && !force)) return;
+    var changed=false;
+    [["raw-potato","بطاطس","كجم"],["raw-lettuce","خس","كجم"],["raw-pickles","مخلل","كجم"]].forEach(function(item){
+      if(!state.inventory.some(function(x){return x.id===item[0];})){
+        state.inventory.push({id:item[0],name:item[1],unit:item[2],stock:0,minStock:0,unitCost:0});changed=true;
+      }
+    });
+    READY_MENU_PRODUCTS.forEach(function(product){
+      if(!state.products.some(function(p){return p.id===product.id;})){state.products.push(Object.assign({},product));changed=true;}
+    });
+    READY_MENU_RECIPES.forEach(function(row){
+      if(!state.recipes.some(function(r){return r.productId===row[0];})){
+        state.recipes.push({id:"starter-"+row[0],productId:row[0],lines:row[1].map(function(line){return {inventoryId:line[0],qty:line[1]};})});changed=true;
+      }
+    });
+    state.readyMenuCatalogSeeded=true;
+    if(changed || force) saveState();
+  }
 
   function freshState() {
     return {
@@ -629,7 +689,8 @@ html, body { max-width: 100%; overflow-x: clip; }
       treasuryMovements: [], shifts: [], customers: [], salesReturns: [], stockBatches: [], wasteRecords: [],
       settings: {restaurantName:"مشويات سمارت",restaurantPhone:"",receiptFooter:"شكرًا لزيارتكم… نورتونا",deliveryFee:0,cardSize:"comfortable"},
       dismissedFirstRun: false,
-      starterCatalogSeeded: false
+      starterCatalogSeeded: false,
+      readyMenuCatalogSeeded: false
     };
   }
 
@@ -687,8 +748,45 @@ html, body { max-width: 100%; overflow-x: clip; }
     saveState();
   }
   seedStarterCatalog();
+  seedReadyMenuCatalog(false);
 
   function $(id) { return document.getElementById(id); }
+  function safeProductImage(value) {
+    var src=String(value||"").trim();
+    return /^https:\/\//i.test(src) || /^data:image\/(?:jpeg|png|webp);base64,/i.test(src) ? src : "";
+  }
+  function productPhotoMarkup(product) {
+    var src=safeProductImage(product.imageUrl), emoji=escapeHtml(product.emoji||"🍢");
+    return '<span class="product-photo '+(src?'':'no-image')+'">'+(src?'<img src="'+escapeHtml(src)+'" alt="'+escapeHtml(product.name)+'" loading="lazy" onerror="this.parentNode.classList.add(\'image-failed\')">':'')+'<span class="product-photo-fallback">'+emoji+'</span></span>';
+  }
+  function renderProductImagePreview(src) {
+    var image=$("productImagePreviewImg"), fallback=$("productImagePreviewFallback");
+    if(!image||!fallback)return;
+    if(src){image.src=src;image.classList.remove("hidden");fallback.classList.add("hidden");}
+    else{image.removeAttribute("src");image.classList.add("hidden");fallback.classList.remove("hidden");}
+  }
+  function loadProductImageFile(file) {
+    if(!file)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showToast("اختر صورة JPG أو PNG أو WEBP.",true);return;}
+    var reader=new FileReader();
+    reader.onload=function(){
+      var source=new Image();
+      source.onload=function(){
+        var scale=Math.min(1,1200/Math.max(source.width,source.height));
+        var canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
+        canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
+        pendingProductImage=canvas.toDataURL("image/jpeg",.78);productImageCleared=false;
+        $("productImageUrl").value="";renderProductImagePreview(pendingProductImage);
+        showToast("تم ضغط الصورة وتجهيزها للحفظ على الجهاز.");
+      };
+      source.onerror=function(){showToast("تعذر قراءة الصورة المختارة.",true);};
+      source.src=String(reader.result||"");
+    };
+    reader.onerror=function(){showToast("تعذر تحميل ملف الصورة.",true);};
+    reader.readAsDataURL(file);
+  }
+
   function money(value) { return (Number(value) || 0).toFixed(2); }
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});
@@ -739,7 +837,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     $("productsGrid").innerHTML=products.map(function(p){
       var hasOffer=p.offerPrice!=null&&Number(p.offerPrice)>0&&Number(p.offerPrice)<Number(p.price);
       var price=hasOffer?Number(p.offerPrice):Number(p.price);
-      return '<button class="product-card" type="button" data-add-product="'+escapeHtml(p.id)+'"><span class="product-symbol">'+escapeHtml(p.emoji||"🍢")+'</span><h3>'+escapeHtml(p.name)+'</h3><span class="product-unit">'+escapeHtml(p.unit||"وحدة")+'</span><span class="product-bottom"><span class="product-price">'+(hasOffer?'<del>'+money(p.price)+'</del>':'')+money(price)+' ج</span>'+(hasOffer?'<span class="product-offer-label">عرض</span>':'')+'<span class="product-add">＋</span></span></button>';
+      return '<button class="product-card" type="button" data-add-product="'+escapeHtml(p.id)+'">'+productPhotoMarkup(p)+'<h3>'+escapeHtml(p.name)+'</h3><span class="product-unit">'+escapeHtml(p.unit||"وحدة")+(p.kind==="offer"?' · عرض جاهز':'')+'</span><span class="product-bottom"><span class="product-price">'+(hasOffer?'<del>'+money(p.price)+'</del>':'')+money(price)+' ج</span>'+(hasOffer?'<span class="product-offer-label">عرض</span>':'')+'<span class="product-add">＋</span></span></button>';
     }).join("");
     $("catalogEmpty").classList.toggle("hidden",products.length>0); applyCardSize();
   }
@@ -1299,7 +1397,7 @@ html, body { max-width: 100%; overflow-x: clip; }
     $("menuEmpty").classList.toggle("hidden",state.products.length>0);
     $("menuTableBody").innerHTML=state.products.map(function(p){
       var offer=p.offerPrice!=null&&Number(p.offerPrice)>0?money(p.offerPrice)+" ج":"—";
-      return '<tr><td><strong>'+escapeHtml(p.name)+'</strong></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+' ج</td><td>'+offer+'</td><td>'+(p.active!==false?'<span class="status-pill status-ready">متاح</span>':'<span class="status-pill status-cancelled">متوقف</span>')+'</td><td><div class="row-actions"><button class="mini-btn" data-edit-product="'+escapeHtml(p.id)+'">تعديل</button><button class="mini-btn danger" data-toggle-product="'+escapeHtml(p.id)+'">'+(p.active!==false?"إيقاف":"تفعيل")+'</button></div></td></tr>';
+      return '<tr><td>'+(safeProductImage(p.imageUrl)?'<img class="menu-product-thumb" src="'+escapeHtml(safeProductImage(p.imageUrl))+'" alt="'+escapeHtml(p.name)+'" loading="lazy">':'<span class="menu-product-thumb menu-product-fallback">'+escapeHtml(p.emoji||"🍢")+'</span>')+'</td><td><strong>'+escapeHtml(p.name)+'</strong></td><td>'+escapeHtml(p.category)+'</td><td>'+money(p.price)+' ج</td><td>'+offer+'</td><td>'+(p.kind==="offer"?"عرض جاهز":p.kind==="meal"?"وجبة جاهزة":"صنف")+'</td><td>'+(p.active!==false?'<span class="status-pill status-ready">متاح</span>':'<span class="status-pill status-cancelled">متوقف</span>')+'</td><td><div class="row-actions"><button class="mini-btn" data-edit-product="'+escapeHtml(p.id)+'">تعديل</button><button class="mini-btn danger" data-toggle-product="'+escapeHtml(p.id)+'">'+(p.active!==false?"إيقاف":"تفعيل")+'</button></div></td></tr>';
     }).join("");
   }
   function renderReports() {
@@ -1389,15 +1487,19 @@ html, body { max-width: 100%; overflow-x: clip; }
     $("productName").value=product?product.name:""; $("productCategory").value=product?product.category:"مشويات";
     $("productUnit").value=product?product.unit:"وجبة"; $("productPrice").value=product?product.price:"";
     $("productOfferPrice").value=product&&product.offerPrice!=null?product.offerPrice:""; $("productActive").checked=product?product.active!==false:true;
+    pendingProductImage="";productImageCleared=false;$("productImageFile").value="";
+    $("productImageUrl").value=product&&String(product.imageUrl||"").indexOf("data:image/")!==0?(product.imageUrl||""):"";
+    renderProductImagePreview(product?product.imageUrl||"":"");
     $("productModal").classList.remove("hidden");
   }
   function saveProduct(event) {
     event.preventDefault(); var id=$("productId").value,price=Number($("productPrice").value),offerRaw=$("productOfferPrice").value.trim(),offer=offerRaw===""?null:Number(offerRaw);
     if(!Number.isFinite(price)||price<=0){showToast("أدخل سعرًا صحيحًا أكبر من صفر.",true);return;}
     if(offer!==null&&(!Number.isFinite(offer)||offer<=0||offer>=price)){showToast("سعر العرض يجب أن يكون أكبر من صفر وأقل من السعر الأساسي.",true);return;}
-    var item={id:id||("p-"+Date.now()+"-"+Math.random().toString(36).slice(2,5)),name:$("productName").value.trim(),category:$("productCategory").value.trim(),unit:$("productUnit").value.trim()||"وحدة",price:price,offerPrice:offer,active:$("productActive").checked,emoji:"🍢"};
-    var index=state.products.findIndex(function(p){return p.id===id;});
-    if(index>=0){item.emoji=state.products[index].emoji||"🍢";state.products[index]=item;}else state.products.push(item);
+    var index=state.products.findIndex(function(p){return p.id===id;}),existing=index>=0?state.products[index]:null;
+    var imageUrl=pendingProductImage||safeProductImage($("productImageUrl").value)||((productImageCleared)?"":(existing?existing.imageUrl||"":""));
+    var item={id:id||("p-"+Date.now()+"-"+Math.random().toString(36).slice(2,5)),name:$("productName").value.trim(),category:$("productCategory").value.trim(),unit:$("productUnit").value.trim()||"وحدة",price:price,offerPrice:offer,active:$("productActive").checked,emoji:existing?existing.emoji||"🍢":"🍢",imageUrl:imageUrl,kind:existing?existing.kind||"item":"item"};
+    if(index>=0){state.products[index]=item;}else state.products.push(item);
     saveState(); $("productModal").classList.add("hidden"); renderMenu(); renderCategories(); renderOfferStrip(); renderProducts(); showToast("تم حفظ بيانات الصنف.");
   }
   function toggleProduct(id) {
@@ -1493,6 +1595,10 @@ html, body { max-width: 100%; overflow-x: clip; }
   $("clearCartBtn").addEventListener("click",clearCart);
   $("addProductBtn").addEventListener("click",function(){openProductModal(null);});
   $("productForm").addEventListener("submit",saveProduct);
+  $("productImageFile").addEventListener("change",function(event){loadProductImageFile(event.target.files&&event.target.files[0]);});
+  $("productImageUrl").addEventListener("input",function(){pendingProductImage="";productImageCleared=false;renderProductImagePreview(safeProductImage(this.value));});
+  $("removeProductImageBtn").addEventListener("click",function(){pendingProductImage="";productImageCleared=true;$("productImageFile").value="";$("productImageUrl").value="";renderProductImagePreview("");});
+  $("addReadyMenuBtn").addEventListener("click",function(){seedReadyMenuCatalog(true);renderAll();showToast("تم التأكد من إضافة الوجبات والعروض الجاهزة بوصفاتها.");});
   $("orderStatusFilter").addEventListener("change",renderOrders);
   $("orderDateFilter").addEventListener("change",renderOrders);
   $("settingsForm").addEventListener("submit",saveSettings);
@@ -1510,7 +1616,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   $("productModal").addEventListener("click",function(event){if(event.target===$("productModal"))$("productModal").classList.add("hidden");});
   window.addEventListener("storage",function(event){if(event.key===activeStorageKey()&&event.newValue){state=loadState(activeStorageKey());renderAll();showToast("تم تحديث البيانات من تبويب آخر.");}});
   renderAll();updateClock();setInterval(updateClock,30000);
-  if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?build=20261222-08",{scope:"./",updateViaCache:"none"}).then(function(registration){return registration.update();}).catch(function(err){console.warn("Offline cache is unavailable",err);});});}
+  if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?build=20261222-09",{scope:"./",updateViaCache:"none"}).then(function(registration){return registration.update();}).catch(function(err){console.warn("Offline cache is unavailable",err);});});}
 })();
   </script>
 </body>
