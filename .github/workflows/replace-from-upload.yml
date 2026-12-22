@@ -31,13 +31,20 @@ jobs:
           ZIP_PATH: ${{ inputs.archive_path }}
         run: |
           set -euo pipefail
-          test -f "$ZIP_PATH"
           python - <<'PY'
           import os
           import pathlib
           import zipfile
 
-          archive = pathlib.Path(os.environ["ZIP_PATH"])
+          workspace = pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          archive = (workspace / os.environ["ZIP_PATH"]).resolve()
+          try:
+              archive.relative_to(workspace)
+          except ValueError:
+              raise SystemExit("Archive path must be inside the repository.")
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
           target = pathlib.Path(os.environ["RUNNER_TEMP"]) / "grill-smart-v18"
           target.mkdir(parents=True, exist_ok=True)
 
@@ -68,7 +75,7 @@ jobs:
           missing = [str(p) for p in required if not p.is_file()]
           if missing:
               raise SystemExit("Archive layout is invalid; missing: " + ", ".join(missing))
-          print(f"source_dir={source}")
+          print(f"Validated source directory: {source}")
           PY
           echo "source_dir=$RUNNER_TEMP/grill-smart-v18/grill-smart" >> "$GITHUB_OUTPUT"
 
@@ -79,10 +86,13 @@ jobs:
           python tests/smoke_test.py
 
       - name: Replace tracked project files
+        env:
+          ZIP_PATH: ${{ inputs.archive_path }}
+          SOURCE_DIR: ${{ steps.extract.outputs.source_dir }}
         run: |
           set -euo pipefail
-          rsync -a --delete --exclude='.git/' --exclude='.github/' "${{ steps.extract.outputs.source_dir }}/" "$GITHUB_WORKSPACE/"
-          rm -f "${{ inputs.archive_path }}"
+          rsync -a --delete --exclude='.git/' --exclude='.github/' "$SOURCE_DIR/" "$GITHUB_WORKSPACE/"
+          rm -f -- "$ZIP_PATH"
           if find . -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.pyc' \) -print -quit | grep -q .; then
             echo "Unexpected database or compiled Python file found after extraction."
             exit 1
