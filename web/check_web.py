@@ -4,7 +4,7 @@ import json
 import re
 
 ROOT = Path(__file__).resolve().parent
-BUILD_ID = "20261222-06"
+BUILD_ID = "20261222-07"
 
 class PageParser(HTMLParser):
     def __init__(self):
@@ -109,7 +109,7 @@ if "frame-ancestors" in directives:
     raise SystemExit("Do not put frame-ancestors in a meta policy; browsers ignore it there. Configure it as an HTTP response header.")
 print("CSP meta policy: OK (strict self-only resources; frame-ancestors requires an HTTP header)")
 
-required_views = {"view-pos", "view-orders", "view-kitchen", "view-prep", "view-menu", "view-reports", "view-settings", "view-inventory", "view-recipes", "view-purchases", "view-shifts", "view-customers"}
+required_views = {"view-pos", "view-orders", "view-kitchen", "view-prep", "view-menu", "view-reports", "view-settings", "view-inventory", "view-waste", "view-recipes", "view-purchases", "view-shifts", "view-customers"}
 found_views = set(re.findall(r'id="(view-[a-z]+)"\s+data-view-section', page))
 if required_views != found_views:
     raise SystemExit("Missing or unexpected navigation sections: " + repr(sorted(required_views ^ found_views)))
@@ -142,7 +142,7 @@ print("PWA manifest: OK")
 print("PWA build ID and versioned assets: OK (" + BUILD_ID + ")")
 print("Service Worker cache isolation: OK")
 
-for required in ("inventoryForm", "stockMovementForm", "recipeForm", "purchaseForm", "supplierForm", "openShiftForm", "treasuryForm", "closeShiftForm", "customerForm", "accountingStatement", "testDataSettingsBtn", "clearTestDataBtn"):
+for required in ("inventoryForm", "stockMovementForm", "wasteForm", "wasteInventory", "wasteQty", "wasteReason", "wasteNotes", "wasteTableBody", "wasteFilters", "wasteSearch", "recipeForm", "purchaseForm", "supplierForm", "openShiftForm", "treasuryForm", "closeShiftForm", "customerForm", "accountingStatement", "testDataSettingsBtn", "clearTestDataBtn"):
     if required not in parser.ids:
         raise SystemExit("Missing new-module control: " + required)
-print("Inventory, purchasing, shift, customer, accounting and test controls: OK")
+print("Inventory, waste/losses, purchasing, shift, customer, accounting and test controls: OK")
