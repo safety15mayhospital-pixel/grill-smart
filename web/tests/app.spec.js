@@ -296,7 +296,7 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
     if (!("serviceWorker" in navigator)) return false;
     const registration = await navigator.serviceWorker.getRegistration();
     return Boolean(registration && registration.active &&
-      registration.active.scriptURL.includes("sw.js?build=20261222-06"));
+      registration.active.scriptURL.includes("sw.js?build=20261222-07"));
   }, null, { timeout: 20000 });
 
   const persisted = await page.evaluate(() =>
@@ -307,7 +307,7 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
   const managedCaches = await page.evaluate(async () =>
     (await caches.keys()).filter(name => name.startsWith("grill-smart-web-"))
   );
-  expect(managedCaches).toEqual(["grill-smart-web-20261222-06"]);
+  expect(managedCaches).toEqual(["grill-smart-web-20261222-07"]);
   expect(consoleErrors).toEqual([]);
 });
 
@@ -347,4 +347,65 @@ test("POS layout remains usable on a narrow mobile viewport", async ({ page }) =
   await expect(page.locator("#sidebar")).toHaveClass(/open/);
   const openMenuWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(openMenuWidth).toBeLessThanOrEqual(391);
+});
+
+
+test("dedicated waste and losses page records stock deduction, cost, filters, sorting and preserves live localStorage", async ({ page }) => {
+  await page.goto("/");
+  const liveBefore = await page.evaluate(() => localStorage.getItem("grill_smart_web_v1"));
+  await page.locator("#testModeBtn").click();
+  await page.locator('[data-view="waste"]').click();
+  await expect(page.locator("#pageTitle")).toHaveText("التوالف والخسائر");
+  await expect(page.locator(".waste-stats .report-card")).toHaveCount(4);
+
+  await page.locator("#wasteInventory").selectOption("test-beef");
+  await page.locator("#wasteQty").fill("0.5");
+  await page.locator("#wasteReason").selectOption("expiry");
+  await expect(page.locator("#wasteUnitCost")).toHaveText("220.00 ج.م");
+  await expect(page.locator("#wasteEstimatedCost")).toHaveText("110.00 ج.م");
+  await page.locator("#wasteNotes").fill("دفعة انتهت صلاحيتها");
+  await page.locator("#wasteForm button[type=submit]").click();
+  await expect(page.locator("#toast")).toContainText("تم تسجيل الخسارة");
+  await expect(page.locator("#wasteTotalLoss")).toContainText("110.00");
+  await expect(page.locator("#wasteRecordCount")).toHaveText("1");
+  await expect(page.locator("#wasteTableBody")).toContainText("دفعة انتهت صلاحيتها");
+
+  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_test_v1")));
+  expect(saved.inventory.find(item => item.id === "test-beef").stock).toBeCloseTo(19.5, 5);
+  expect(saved.wasteRecords).toHaveLength(1);
+  expect(saved.wasteRecords[0].cost).toBeCloseTo(110, 5);
+  expect(saved.stockMovements[0].type).toBe("waste_out");
+  expect(saved.stockMovements[0].qtyDelta).toBeCloseTo(-0.5, 5);
+
+  await page.locator("#wasteInventory").selectOption("test-beef");
+  await page.locator("#wasteQty").fill("0.25");
+  await page.locator("#wasteReason").selectOption("storage");
+  await page.locator("#wasteNotes").fill("عطل تبريد");
+  await page.locator("#wasteForm button[type=submit]").click();
+  await expect(page.locator("#wasteRecordCount")).toHaveText("2");
+  await expect(page.locator("#wasteTotalLoss")).toContainText("165.00");
+  await page.locator('[data-waste-filter="expiry"]').click();
+  await expect(page.locator("#wasteTableBody tr")).toHaveCount(1);
+  await expect(page.locator("#wasteTableBody")).toContainText("انتهاء صلاحية");
+  await page.locator('[data-waste-filter="storage"]').click();
+  await expect(page.locator("#wasteTableBody tr")).toHaveCount(1);
+  await expect(page.locator("#wasteTableBody")).toContainText("تلف تخزين");
+  await page.locator('[data-waste-filter="all"]').click();
+  await page.locator("#wasteSearch").fill("عطل تبريد");
+  await expect(page.locator("#wasteTableBody tr")).toHaveCount(1);
+  await page.locator("#wasteSearch").fill("");
+  await page.locator('[data-waste-sort="cost"]').click();
+  await expect(page.locator("#wasteTableBody tr")).toHaveCount(2);
+
+  await page.locator("#wasteInventory").selectOption("test-rice");
+  await page.locator("#wasteQty").fill("16");
+  await page.locator("#wasteForm button[type=submit]").click();
+  await expect(page.locator("#toast")).toContainText("الرصيد غير كافٍ");
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("grill_smart_web_test_v1")));
+  expect(saved.inventory.find(item => item.id === "test-rice").stock).toBe(15);
+  expect(saved.wasteRecords).toHaveLength(2);
+
+  await page.locator("#testModeBtn").click();
+  const liveAfter = await page.evaluate(() => localStorage.getItem("grill_smart_web_v1"));
+  expect(liveAfter).toBe(liveBefore);
 });
