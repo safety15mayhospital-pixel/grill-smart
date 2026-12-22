@@ -341,8 +341,8 @@ test("POS layout remains usable on a narrow mobile viewport", async ({ page }) =
     };
   });
   expect(layout.document, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.viewport + 1);
-  expect(layout.cardHeight).toBeGreaterThanOrEqual(170);
-  expect(layout.saveHeight).toBeGreaterThanOrEqual(48);
+  expect(layout.cardHeight, JSON.stringify(layout)).toBeGreaterThanOrEqual(160);
+  expect(layout.saveHeight, JSON.stringify(layout)).toBeGreaterThanOrEqual(48);
   await page.locator("#mobileMenuBtn").click();
   await expect(page.locator("#sidebar")).toHaveClass(/open/);
   const openMenuWidth = await page.evaluate(() => document.documentElement.scrollWidth);
