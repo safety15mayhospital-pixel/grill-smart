@@ -345,4 +345,6 @@ test("POS layout remains usable on a narrow mobile viewport", async ({ page }) =
   expect(layout.saveHeight).toBeGreaterThanOrEqual(48);
   await page.locator("#mobileMenuBtn").click();
   await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  const openMenuWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(openMenuWidth).toBeLessThanOrEqual(391);
 });
