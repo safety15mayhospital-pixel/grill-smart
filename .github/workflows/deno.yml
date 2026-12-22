@@ -11,8 +11,18 @@ name: Deno
 on:
   push:
     branches: ["main"]
+    paths:
+      - "deno/**"
+      - "deno.json"
+      - "deno.jsonc"
+      - "deno.lock"
   pull_request:
     branches: ["main"]
+    paths:
+      - "deno/**"
+      - "deno.json"
+      - "deno.jsonc"
+      - "deno.lock"
 
 permissions:
   contents: read

@@ -296,7 +296,7 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
     if (!("serviceWorker" in navigator)) return false;
     const registration = await navigator.serviceWorker.getRegistration();
     return Boolean(registration && registration.active &&
-      registration.active.scriptURL.includes("sw.js?build=20261222-07"));
+      registration.active.scriptURL.includes("sw.js?build=20261222-08"));
   }, null, { timeout: 20000 });
 
   const persisted = await page.evaluate(() =>
@@ -307,7 +307,7 @@ test("strict CSP, Service Worker build refresh and local-data persistence", asyn
   const managedCaches = await page.evaluate(async () =>
     (await caches.keys()).filter(name => name.startsWith("grill-smart-web-"))
   );
-  expect(managedCaches).toEqual(["grill-smart-web-20261222-07"]);
+  expect(managedCaches).toEqual(["grill-smart-web-20261222-08"]);
   expect(consoleErrors).toEqual([]);
 });
 
