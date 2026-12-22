@@ -4,7 +4,7 @@ import json
 import re
 
 ROOT = Path(__file__).resolve().parent
-BUILD_ID = "20261222-07"
+BUILD_ID = "20261222-08"
 
 class PageParser(HTMLParser):
     def __init__(self):
