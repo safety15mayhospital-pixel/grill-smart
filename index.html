@@ -664,17 +664,26 @@ html, body { max-width: 100%; overflow-x: clip; }
   function seedReadyMenuCatalog(force) {
     if(isTestMode || (state.readyMenuCatalogSeeded && !force)) return;
     var changed=false;
-    [["raw-potato","بطاطس","كجم"],["raw-lettuce","خس","كجم"],["raw-pickles","مخلل","كجم"]].forEach(function(item){
-      if(!state.inventory.some(function(x){return x.id===item[0];})){
-        state.inventory.push({id:item[0],name:item[1],unit:item[2],stock:0,minStock:0,unitCost:0});changed=true;
-      }
+    var ingredientIds={};
+    [
+      ["raw-beef","لحم مفروم بلدي","كجم"],["raw-chicken","صدور فراخ","كجم"],["raw-whole-chicken","فرخة كاملة","قطعة"],
+      ["raw-rice","أرز بسمتي","كجم"],["raw-tahini","طحينة","كجم"],["raw-tomato","طماطم","كجم"],
+      ["raw-cucumber","خيار","كجم"],["raw-onion","بصل","كجم"],["raw-parsley","بقدونس","كجم"],
+      ["raw-bread","عيش/خبز","قطعة"],["raw-oil","زيت","كجم"],["raw-lemon","ليمون","كجم"],
+      ["raw-spices","خلطة توابل مشويات","كجم"],["raw-charcoal","فحم","كجم"],["raw-water","مياه معدنية","قطعة"],
+      ["raw-soda","كانز مشروبات","علبة"],["raw-yogurt","زبادي تتبيلة","كجم"],["raw-garlic","ثوم","كجم"],
+      ["raw-potato","بطاطس","كجم"],["raw-lettuce","خس","كجم"],["raw-pickles","مخلل","كجم"]
+    ].forEach(function(item){
+      var found=state.inventory.find(function(x){return x.id===item[0];})||state.inventory.find(function(x){return x.name===item[1];});
+      if(!found){found={id:item[0],name:item[1],unit:item[2],stock:0,minStock:0,unitCost:0};state.inventory.push(found);changed=true;}
+      ingredientIds[item[0]]=found.id;
     });
     READY_MENU_PRODUCTS.forEach(function(product){
       if(!state.products.some(function(p){return p.id===product.id;})){state.products.push(Object.assign({},product));changed=true;}
     });
     READY_MENU_RECIPES.forEach(function(row){
       if(!state.recipes.some(function(r){return r.productId===row[0];})){
-        state.recipes.push({id:"starter-"+row[0],productId:row[0],lines:row[1].map(function(line){return {inventoryId:line[0],qty:line[1]};})});changed=true;
+        state.recipes.push({id:"starter-"+row[0],productId:row[0],lines:row[1].map(function(line){return {inventoryId:ingredientIds[line[0]]||line[0],qty:line[1]};})});changed=true;
       }
     });
     state.readyMenuCatalogSeeded=true;
