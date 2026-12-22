@@ -224,3 +224,7 @@ table { min-width: 620px; }
   .filter-result { width: 100%; margin-right: 0; }
   .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+
+
+/* Off-canvas mobile navigation must not enlarge the document's horizontal scroll area. */
+html, body { max-width: 100%; overflow-x: clip; }
