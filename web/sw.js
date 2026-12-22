@@ -1,11 +1,11 @@
 "use strict";
-var BUILD_ID = "20261222-07";
+var BUILD_ID = "20261222-08";
 var CACHE_NAME = "grill-smart-web-" + BUILD_ID;
 var APP_FILES = [
-  "./index.html?build=20261222-07",
-  "./styles.css?build=20261222-07",
-  "./app.js?build=20261222-07",
-  "./manifest.webmanifest?build=20261222-07"
+  "./index.html?build=20261222-08",
+  "./styles.css?build=20261222-08",
+  "./app.js?build=20261222-08",
+  "./manifest.webmanifest?build=20261222-08"
 ];
 
 self.addEventListener("install", function(event) {
@@ -46,7 +46,7 @@ self.addEventListener("fetch", function(event) {
       return caches.match(event.request).then(function(cached) {
         if (cached) return cached;
         if (event.request.mode === "navigate") {
-          return caches.match("./index.html?build=20261222-07");
+          return caches.match("./index.html?build=20261222-08");
         }
         return Response.error();
       });
