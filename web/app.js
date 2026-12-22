@@ -794,5 +794,5 @@
   $("productModal").addEventListener("click",function(event){if(event.target===$("productModal"))$("productModal").classList.add("hidden");});
   window.addEventListener("storage",function(event){if(event.key===activeStorageKey()&&event.newValue){state=loadState(activeStorageKey());renderAll();showToast("تم تحديث البيانات من تبويب آخر.");}});
   renderAll();updateClock();setInterval(updateClock,30000);
-  if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?build=20261222-05",{scope:"./",updateViaCache:"none"}).then(function(registration){return registration.update();}).catch(function(err){console.warn("Offline cache is unavailable",err);});});}
+  if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?build=20261222-06",{scope:"./",updateViaCache:"none"}).then(function(registration){return registration.update();}).catch(function(err){console.warn("Offline cache is unavailable",err);});});}
 })();

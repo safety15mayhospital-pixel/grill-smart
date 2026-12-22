@@ -261,3 +261,90 @@ test("separate preparation screen shows recipe quantities, ingredient cost, sale
   await expect(page.locator("#prepOrders")).toContainText("سعر البيع");
   await expect(page.locator("#prepOrders")).toContainText("تكلفة الوحدة");
 });
+
+
+test("strict CSP, Service Worker build refresh and local-data persistence", async ({ page }) => {
+  const consoleErrors = [];
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", error => consoleErrors.push(error.message));
+
+  await page.goto("/");
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
+  const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  expect(policy).toContain("script-src 'self'");
+  expect(policy).toContain("object-src 'none'");
+  expect(policy).toContain("base-uri 'self'");
+  expect(policy).toContain("frame-src 'none'");
+  expect(policy).toContain("form-action 'self'");
+  expect(policy).not.toContain("unsafe-inline");
+  expect(await page.locator("script:not([src])").count()).toBe(0);
+  expect(await page.locator("[style]").count()).toBe(0);
+  expect(await page.locator("iframe, object, embed").count()).toBe(0);
+
+  const probe = "grill-smart-csp-persist-" + Date.now();
+  await page.evaluate(value => {
+    const key = "grill_smart_web_v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.settings.cspPersistenceProbe = value;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, probe);
+  await page.reload();
+
+  await page.waitForFunction(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    const registration = await navigator.serviceWorker.getRegistration();
+    return Boolean(registration && registration.active &&
+      registration.active.scriptURL.includes("sw.js?build=20261222-06"));
+  }, null, { timeout: 20000 });
+
+  const persisted = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("grill_smart_web_v1")).settings.cspPersistenceProbe
+  );
+  expect(persisted).toBe(probe);
+
+  const managedCaches = await page.evaluate(async () =>
+    (await caches.keys()).filter(name => name.startsWith("grill-smart-web-"))
+  );
+  expect(managedCaches).toEqual(["grill-smart-web-20261222-06"]);
+  expect(consoleErrors).toEqual([]);
+});
+
+
+test("POS layout remains usable on a narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const layout = await page.evaluate(() => {
+    const offenders = Array.from(document.querySelectorAll("body *")).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        tag: element.tagName,
+        id: element.id,
+        className: typeof element.className === "string" ? element.className.slice(0, 100) : "",
+        left: Math.round(rect.left),
+        right: Math.round(rect.right),
+        width: Math.round(rect.width),
+        position: style.position,
+        transform: style.transform
+      };
+    }).filter(item => item.width > 0 && (item.right > window.innerWidth + 1 || item.left < -1))
+      .sort((a, b) => b.right - a.right)
+      .slice(0, 15);
+    return {
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      cardHeight: document.querySelector(".product-card")?.getBoundingClientRect().height || 0,
+      saveHeight: document.querySelector("#saveOrderBtn")?.getBoundingClientRect().height || 0,
+      offenders
+    };
+  });
+  expect(layout.document, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.viewport + 1);
+  expect(layout.cardHeight, JSON.stringify(layout)).toBeGreaterThanOrEqual(160);
+  expect(layout.saveHeight, JSON.stringify(layout)).toBeGreaterThanOrEqual(48);
+  await page.locator("#mobileMenuBtn").click();
+  await expect(page.locator("#sidebar")).toHaveClass(/open/);
+  const openMenuWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(openMenuWidth).toBeLessThanOrEqual(391);
+});
